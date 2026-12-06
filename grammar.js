@@ -1,3 +1,5 @@
+import tokens from "./src/tokens.json" with { type: "json" };
+
 export const EXPRESSION = {
   assignment: { precedence: 2, associativity: "right" },
   conditional: { precedence: 3, associativity: "right" },
@@ -21,54 +23,6 @@ export const EXPRESSION = {
 
 export const FILE_SOURCE_TIER = "additive";
 export const INPUT_PIPE_PRECEDENCE = 13;
-
-export const RESERVED_WORDS = {
-  keyword: [
-    "BEGIN",
-    "END",
-    "break",
-    "continue",
-    "delete",
-    "do",
-    "else",
-    "exit",
-    "for",
-    "function",
-    "if",
-    "next",
-    "nextfile",
-    "print",
-    "printf",
-    "return",
-    "while",
-  ],
-  membership: ["in"],
-  getline: ["getline"],
-  builtin: [
-    "atan2",
-    "close",
-    "cos",
-    "exp",
-    "fflush",
-    "gsub",
-    "index",
-    "int",
-    "length",
-    "log",
-    "match",
-    "rand",
-    "sin",
-    "split",
-    "sprintf",
-    "sqrt",
-    "srand",
-    "sub",
-    "substr",
-    "system",
-    "tolower",
-    "toupper",
-  ],
-};
 
 // Skipping blanks can reach a backslash the external scanner never saw.
 const continuationMarker = () => token.immediate("\\");
@@ -806,9 +760,10 @@ const definition = {
 
   reserved: {
     global: ($) => [
-      ...[...RESERVED_WORDS.keyword, ...RESERVED_WORDS.membership].map(
-        (word) => $[`${word.toLowerCase()}_keyword`],
-      ),
+      ...[
+        ...tokens.reservedWords.keyword,
+        ...tokens.reservedWords.membership,
+      ].map((word) => $[`${word.toLowerCase()}_keyword`]),
       $.builtin_func_name,
     ],
   },
@@ -1016,14 +971,14 @@ const definition = {
     multiple_expr_list: ($) => seq($.expr, repeat1(listElementTail($, $.expr))),
 
     ...Object.fromEntries(
-      [...RESERVED_WORDS.keyword, ...RESERVED_WORDS.membership].map(
+      [...tokens.reservedWords.keyword, ...tokens.reservedWords.membership].map(
         (keyword) => [`${keyword.toLowerCase()}_keyword`, () => keyword],
       ),
     ),
 
     func_name: ($) => $._func_name_word,
 
-    builtin_func_name: () => token(choice(...RESERVED_WORDS.builtin)),
+    builtin_func_name: () => token(choice(...tokens.reservedWords.builtin)),
 
     name: () => /[A-Za-z_][A-Za-z0-9_]*/,
 

@@ -14,6 +14,7 @@ const generatedPaths = [
   "node-types.json",
   "parser.c",
   "scanner.c",
+  "tokens.h",
   join("tree_sitter", "alloc.h"),
   join("tree_sitter", "array.h"),
   join("tree_sitter", "parser.h"),
@@ -138,8 +139,8 @@ function checkParser(grammar, generatedRoot) {
   return metrics.LANGUAGE_VERSION;
 }
 
-function main(arguments_) {
-  if (arguments_.length !== 0) {
+function main(args) {
+  if (args.length !== 0) {
     throw new Error("Usage: node scripts/check-generated.js");
   }
 

@@ -1,46 +1,5 @@
 ==================
-an empty ERE has no expression node
-:cst
-==================
-//
-
-------------------
-
-0:0 - 1:0   program
-0:0 - 1:0     item_list
-0:0 - 0:2       item: item
-0:0 - 0:2         pattern: normal_pattern
-0:0 - 0:2           expr
-0:0 - 0:2             non_unary_expr
-0:0 - 0:2               ere
-0:0 - 0:1                 "/"
-0:1 - 0:2                 "/"
-0:2 - 1:0       terminator: terminator
-0:2 - 1:0         newline
-0:2 - 0:3           `\n`
-
-==================
-an empty ERE group retains its parentheses without an inner expression
-==================
-/()/
-
-------------------
-
-(program
-  (item_list
-    (item
-      (normal_pattern
-        (expr
-          (non_unary_expr
-            (ere
-              (extended_reg_exp
-                (ere_branch
-                  (ere_expression))))))))
-    (terminator
-      (newline))))
-
-==================
-an ERE is accepted as a print expression
+An ERE is accepted as a print expression
 ==================
 
 # slash
@@ -48,7 +7,7 @@ BEGIN {
   print /a/
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -84,12 +43,330 @@ BEGIN {
       (newline))))
 
 ==================
-ordinary characters include blank, hash, non-ASCII, and hyphen
+A match operator accepts an ERE operand
+==================
+
+# slash
+BEGIN {
+  print x ~ /a/
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline)
+      (comment)
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (non_unary_print_expr
+                            (lvalue
+                              (name)))
+                          (print_expr
+                            (non_unary_print_expr
+                              (ere
+                                (extended_reg_exp
+                                  (ere_branch
+                                    (ere_expression
+                                      (one_char_or_coll_elem_ere
+                                        (ordinary_character)))))))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Initial closers and hyphens can start ordered ranges
+==================
+BEGIN { print /[]-a][---]/ }
+
+---
+
+(program
+  (item_list
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (range_expression
+                                                (start_range
+                                                  (end_range
+                                                    (collating_element_single)))
+                                                (end_range
+                                                  (collating_element_single))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (range_expression
+                                                (start_range
+                                                  (end_range
+                                                    (collating_element_single)))))))))))))))))))))))))
+    (terminator
+      (newline))))
+
+==================
+Closing ERE special characters remain quoted characters
+==================
+
+BEGIN { print /\)\}\]/ }
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (quoted_character)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (quoted_character)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (quoted_character)))))))))))))))))
+    (terminator
+      (newline))))
+
+==================
+Range expressions end at a hyphen anywhere in the list
+==================
+
+BEGIN { print /[%--@][%---][^--@]/ }
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (range_expression
+                                                (start_range
+                                                  (end_range
+                                                    (collating_element_single)))))
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (range_expression
+                                                (start_range
+                                                  (end_range
+                                                    (collating_element_single)))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (nonmatching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (range_expression
+                                                (start_range
+                                                  (end_range
+                                                    (collating_element_single)))
+                                                (end_range
+                                                  (collating_element_single))))))))))))))))))))))))
+    (terminator
+      (newline))))
+
+==================
+A continuation follows a complete static ERE
+:cst
+==================
+/a/\
+&& /b/
+
+---
+
+0:0 - 2:0   program
+0:0 - 2:0     item_list
+0:0 - 1:6       item: item
+0:0 - 1:6         pattern: normal_pattern
+0:0 - 1:6           expr
+0:0 - 1:6             non_unary_expr
+0:0 - 0:3               left: non_unary_expr
+0:0 - 0:3                 ere
+0:0 - 0:1                   "/"
+0:1 - 0:2                   expression: extended_reg_exp
+0:1 - 0:2                     ere_branch
+0:1 - 0:2                       ere_expression
+0:1 - 0:2                         one_char_or_coll_elem_ere
+0:1 - 0:2                           ordinary_character `a`
+0:2 - 0:3                   "/"
+0:3 - 0:4               "\\"
+1:0 - 1:2               operator: and `&&`
+1:3 - 1:6               right: expr
+1:3 - 1:6                 non_unary_expr
+1:3 - 1:6                   ere
+1:3 - 1:4                     "/"
+1:4 - 1:5                     expression: extended_reg_exp
+1:4 - 1:5                       ere_branch
+1:4 - 1:5                         ere_expression
+1:4 - 1:5                           one_char_or_coll_elem_ere
+1:4 - 1:5                             ordinary_character `b`
+1:5 - 1:6                     "/"
+1:6 - 2:0       terminator: terminator
+1:6 - 2:0         newline
+1:6 - 1:7           `\n`
+
+==================
+Octal byte sequences keep independent source elements around a range
+==================
+/[\303\252-\303\251]/
+---
+
+(program
+  (item
+    pattern: (normal_pattern
+      (expr
+        (non_unary_expr
+          (ere
+            expression: (extended_reg_exp
+              (ere_branch
+                (ere_expression
+                  (one_char_or_coll_elem_ere
+                    (bracket_expression
+                      (matching_list
+                        (bracket_list
+                          (follow_list
+                            (expression_term
+                              (single_expression
+                                (end_range
+                                  (collating_element
+                                    (escape_sequence)))))
+                            (expression_term
+                              (range_expression
+                                (start_range
+                                  (end_range
+                                    (collating_element
+                                      (escape_sequence))))
+                                (end_range
+                                  (collating_element
+                                    (escape_sequence)))))
+                            (expression_term
+                              (single_expression
+                                (end_range
+                                  (collating_element
+                                    (escape_sequence)))))))))))))))))))
+
+==================
+An empty ERE has no expression node
+:cst
+==================
+//
+
+---
+
+0:0 - 1:0   program
+0:0 - 1:0     item_list
+0:0 - 0:2       item: item
+0:0 - 0:2         pattern: normal_pattern
+0:0 - 0:2           expr
+0:0 - 0:2             non_unary_expr
+0:0 - 0:2               ere
+0:0 - 0:1                 "/"
+0:1 - 0:2                 "/"
+0:2 - 1:0       terminator: terminator
+0:2 - 1:0         newline
+0:2 - 0:3           `\n`
+
+==================
+Ordinary characters include blank, hash, non-ASCII, and hyphen
 ==================
 
 BEGIN { print /1 #犬-/ }
 
-------------------
+---
 
 (program
   (item_list
@@ -132,12 +409,956 @@ BEGIN { print /1 #犬-/ }
       (newline))))
 
 ==================
-escapes in AWK preserve source-neutral ERE classifications
+An ERE class name retains trailing digits
+:cst
+==================
+/[[:al1:]]/
+---
+
+0:0  - 0:11   program
+0:0  - 0:11     item
+0:0  - 0:11       pattern: normal_pattern
+0:0  - 0:11         expr
+0:0  - 0:11           non_unary_expr
+0:0  - 0:11             ere
+0:0  - 0:1                "/"
+0:1  - 0:10               expression: extended_reg_exp
+0:1  - 0:10                 ere_branch
+0:1  - 0:10                   ere_expression
+0:1  - 0:10                     one_char_or_coll_elem_ere
+0:1  - 0:10                       bracket_expression
+0:1  - 0:2                          "["
+0:2  - 0:9                          matching_list
+0:2  - 0:9                            bracket_list
+0:2  - 0:9                              follow_list
+0:2  - 0:9                                expression_term
+0:2  - 0:9                                  single_expression
+0:2  - 0:9                                    character_class
+0:2  - 0:3                                      "["
+0:3  - 0:4                                      ":"
+0:4  - 0:7                                      name: class_name `al1`
+0:7  - 0:8                                      ":"
+0:8  - 0:9                                      "]"
+0:9  - 0:10                         "]"
+0:10 - 0:11               "/"
+
+==================
+A token-boundary continuation preserves closed ERE and operator
+:cst
+==================
+{ print /a/\
++ 1 }
+
+---
+
+0:0  - 2:0    program
+0:0  - 2:0      item_list
+0:0  - 1:5        item: item
+0:0  - 1:5          action: action
+0:0  - 0:1            "{"
+0:2  - 1:3            body: unterminated_statement_list
+0:2  - 1:3              unterminated_statement
+0:2  - 1:3                statement: terminatable_statement
+0:2  - 1:3                  simple_statement
+0:2  - 1:3                    print_statement
+0:2  - 1:3                      statement: simple_print_statement
+0:2  - 0:7                        print_keyword `print`
+0:8  - 1:3                        arguments: print_expr_list
+0:8  - 1:3                          print_expr
+0:8  - 1:3                            non_unary_print_expr
+0:8  - 0:11                             left: non_unary_print_expr
+0:8  - 0:11                               ere
+0:8  - 0:9                                  "/"
+0:9  - 0:10                                 expression: extended_reg_exp
+0:9  - 0:10                                   ere_branch
+0:9  - 0:10                                     ere_expression
+0:9  - 0:10                                       one_char_or_coll_elem_ere
+0:9  - 0:10                                         ordinary_character `a`
+0:10 - 0:11                                 "/"
+0:11 - 0:12                             "\\"
+1:0  - 1:1                              "+"
+1:2  - 1:3                              right: print_expr
+1:2  - 1:3                                non_unary_print_expr
+1:2  - 1:3                                  number
+1:2  - 1:3                                    integer: number_digits `1`
+1:4  - 1:5            "}"
+1:5  - 2:0        terminator: terminator
+1:5  - 2:0          newline
+1:5  - 1:6            `\n`
+
+==================
+Raw compound punctuation spaces and Unicode share one payload leaf
+:cst
+==================
+/[[. a-]🙂.]]/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:16       item: item
+0:0  - 0:16         pattern: normal_pattern
+0:0  - 0:16           expr
+0:0  - 0:16             non_unary_expr
+0:0  - 0:16               ere
+0:0  - 0:1                  "/"
+0:1  - 0:15                 expression: extended_reg_exp
+0:1  - 0:15                   ere_branch
+0:1  - 0:15                     ere_expression
+0:1  - 0:15                       one_char_or_coll_elem_ere
+0:1  - 0:15                         bracket_expression
+0:1  - 0:2                            "["
+0:2  - 0:14                           matching_list
+0:2  - 0:14                             bracket_list
+0:2  - 0:14                               follow_list
+0:2  - 0:14                                 expression_term
+0:2  - 0:14                                   single_expression
+0:2  - 0:14                                     end_range
+0:2  - 0:14                                       collating_symbol
+0:2  - 0:3                                          "["
+0:3  - 0:4                                          "."
+0:4  - 0:12                                         element: collating_element_multi ` a-]🙂`
+0:12 - 0:13                                         "."
+0:13 - 0:14                                         "]"
+0:14 - 0:15                           "]"
+0:15 - 0:16                 "/"
+0:16 - 1:0        terminator: terminator
+0:16 - 1:0          newline
+0:16 - 0:17           `\n`
+
+==================
+A leading hyphen is a named endpoint before range and list hyphens
+:cst
+==================
+/[--ac-]/
+
+---
+
+0:0 - 1:0   program
+0:0 - 1:0     item_list
+0:0 - 0:9       item: item
+0:0 - 0:9         pattern: normal_pattern
+0:0 - 0:9           expr
+0:0 - 0:9             non_unary_expr
+0:0 - 0:9               ere
+0:0 - 0:1                 "/"
+0:1 - 0:8                 expression: extended_reg_exp
+0:1 - 0:8                   ere_branch
+0:1 - 0:8                     ere_expression
+0:1 - 0:8                       one_char_or_coll_elem_ere
+0:1 - 0:8                         bracket_expression
+0:1 - 0:2                           "["
+0:2 - 0:7                           matching_list
+0:2 - 0:7                             bracket_list
+0:2 - 0:6                               follow_list
+0:2 - 0:5                                 expression_term
+0:2 - 0:5                                   range_expression
+0:2 - 0:4                                     start_range
+0:2 - 0:3                                       end_range
+0:2 - 0:3                                         collating_element_single `-`
+0:3 - 0:4                                       "-"
+0:4 - 0:5                                     end_range
+0:4 - 0:5                                       collating_element_single `a`
+0:5 - 0:6                                 expression_term
+0:5 - 0:6                                   single_expression
+0:5 - 0:6                                     end_range
+0:5 - 0:6                                       collating_element_single `c`
+0:6 - 0:7                               "-"
+0:7 - 0:8                           "]"
+0:8 - 0:9                 "/"
+0:9 - 1:0       terminator: terminator
+0:9 - 1:0         newline
+0:9 - 0:10           `\n`
+
+==================
+An empty ERE forms a print argument
+:cst
+==================
+BEGIN { print // }
+---
+
+0:0  - 0:18   program
+0:0  - 0:18     item
+0:0  - 0:5        pattern: pattern
+0:0  - 0:5          special_pattern
+0:0  - 0:5            begin_keyword `BEGIN`
+0:6  - 0:18       action: action
+0:6  - 0:7          "{"
+0:8  - 0:16         body: unterminated_statement_list
+0:8  - 0:16           unterminated_statement
+0:8  - 0:16             statement: terminatable_statement
+0:8  - 0:16               simple_statement
+0:8  - 0:16                 print_statement
+0:8  - 0:16                   statement: simple_print_statement
+0:8  - 0:13                     print_keyword `print`
+0:14 - 0:16                     arguments: print_expr_list
+0:14 - 0:16                       print_expr
+0:14 - 0:16                         non_unary_print_expr
+0:14 - 0:16                           ere
+0:14 - 0:15                             "/"
+0:15 - 0:16                             "/"
+0:17 - 0:18         "}"
+
+==================
+An empty ERE forms a match operand
+:cst
+==================
+$0 ~ //
+---
+
+0:0 - 0:7   program
+0:0 - 0:7     item
+0:0 - 0:7       pattern: normal_pattern
+0:0 - 0:7         expr
+0:0 - 0:7           non_unary_expr
+0:0 - 0:2             left: non_unary_expr
+0:0 - 0:2               lvalue
+0:0 - 0:1                 "$"
+0:1 - 0:2                 operand: expr
+0:1 - 0:2                   non_unary_expr
+0:1 - 0:2                     number
+0:1 - 0:2                       integer: number_digits `0`
+0:3 - 0:4             "~"
+0:5 - 0:7             right: expr
+0:5 - 0:7               non_unary_expr
+0:5 - 0:7                 ere
+0:5 - 0:6                   "/"
+0:6 - 0:7                   "/"
+
+==================
+An empty ERE forms a builtin argument
+:cst
+==================
+BEGIN { sub(//, "x") }
+---
+
+0:0  - 0:22   program
+0:0  - 0:22     item
+0:0  - 0:5        pattern: pattern
+0:0  - 0:5          special_pattern
+0:0  - 0:5            begin_keyword `BEGIN`
+0:6  - 0:22       action: action
+0:6  - 0:7          "{"
+0:8  - 0:20         body: unterminated_statement_list
+0:8  - 0:20           unterminated_statement
+0:8  - 0:20             statement: terminatable_statement
+0:8  - 0:20               simple_statement
+0:8  - 0:20                 expr
+0:8  - 0:20                   non_unary_expr
+0:8  - 0:11                     builtin_func_name `sub`
+0:11 - 0:12                     "("
+0:12 - 0:19                     expr_list
+0:12 - 0:19                       multiple_expr_list
+0:12 - 0:14                         expr
+0:12 - 0:14                           non_unary_expr
+0:12 - 0:14                             ere
+0:12 - 0:13                               "/"
+0:13 - 0:14                               "/"
+0:14 - 0:15                         ","
+0:16 - 0:19                         expr
+0:16 - 0:19                           non_unary_expr
+0:16 - 0:19                             string
+0:16 - 0:17                               "\""
+0:17 - 0:18                               string_content `x`
+0:18 - 0:19                               "\""
+0:19 - 0:20                     ")"
+0:21 - 0:22         "}"
+
+==================
+An empty ERE forms a getline source
+:cst
+==================
+{ getline < // }
+---
+
+0:0  - 0:16   program
+0:0  - 0:16     item
+0:0  - 0:16       action: action
+0:0  - 0:1          "{"
+0:2  - 0:14         body: unterminated_statement_list
+0:2  - 0:14           unterminated_statement
+0:2  - 0:14             statement: terminatable_statement
+0:2  - 0:14               simple_statement
+0:2  - 0:14                 expr
+0:2  - 0:14                   non_unary_expr
+0:2  - 0:14                     non_unary_input_function
+0:2  - 0:9                        get: simple_get
+0:2  - 0:9                          getline_keyword `getline`
+0:10 - 0:11                       "<"
+0:12 - 0:14                       source: expr
+0:12 - 0:14                         non_unary_expr
+0:12 - 0:14                           ere
+0:12 - 0:13                             "/"
+0:13 - 0:14                             "/"
+0:15 - 0:16         "}"
+
+==================
+An empty ERE forms a division operand
+:cst
+==================
+BEGIN { print 1 / // }
+---
+
+0:0  - 0:22   program
+0:0  - 0:22     item
+0:0  - 0:5        pattern: pattern
+0:0  - 0:5          special_pattern
+0:0  - 0:5            begin_keyword `BEGIN`
+0:6  - 0:22       action: action
+0:6  - 0:7          "{"
+0:8  - 0:20         body: unterminated_statement_list
+0:8  - 0:20           unterminated_statement
+0:8  - 0:20             statement: terminatable_statement
+0:8  - 0:20               simple_statement
+0:8  - 0:20                 print_statement
+0:8  - 0:20                   statement: simple_print_statement
+0:8  - 0:13                     print_keyword `print`
+0:14 - 0:20                     arguments: print_expr_list
+0:14 - 0:20                       print_expr
+0:14 - 0:20                         non_unary_print_expr
+0:14 - 0:15                           left: non_unary_print_expr
+0:14 - 0:15                             number
+0:14 - 0:15                               integer: number_digits `1`
+0:16 - 0:17                           "/"
+0:18 - 0:20                           right: print_expr
+0:18 - 0:20                             non_unary_print_expr
+0:18 - 0:20                               ere
+0:18 - 0:19                                 "/"
+0:19 - 0:20                                 "/"
+0:21 - 0:22         "}"
+
+==================
+An empty ERE precedes division
+:cst
+==================
+BEGIN { print // / 2 }
+---
+
+0:0  - 0:22   program
+0:0  - 0:22     item
+0:0  - 0:5        pattern: pattern
+0:0  - 0:5          special_pattern
+0:0  - 0:5            begin_keyword `BEGIN`
+0:6  - 0:22       action: action
+0:6  - 0:7          "{"
+0:8  - 0:20         body: unterminated_statement_list
+0:8  - 0:20           unterminated_statement
+0:8  - 0:20             statement: terminatable_statement
+0:8  - 0:20               simple_statement
+0:8  - 0:20                 print_statement
+0:8  - 0:20                   statement: simple_print_statement
+0:8  - 0:13                     print_keyword `print`
+0:14 - 0:20                     arguments: print_expr_list
+0:14 - 0:20                       print_expr
+0:14 - 0:20                         non_unary_print_expr
+0:14 - 0:16                           left: non_unary_print_expr
+0:14 - 0:16                             ere
+0:14 - 0:15                               "/"
+0:15 - 0:16                               "/"
+0:17 - 0:18                           "/"
+0:19 - 0:20                           right: print_expr
+0:19 - 0:20                             non_unary_print_expr
+0:19 - 0:20                               number
+0:19 - 0:20                                 integer: number_digits `2`
+0:21 - 0:22         "}"
+
+==================
+A leading empty ERE branch has no branch node
+==================
+/|a/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
+    (terminator
+      (newline))))
+
+==================
+A trailing empty ERE branch has no branch node
+==================
+/a|/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
+    (terminator
+      (newline))))
+
+==================
+A middle empty ERE branch has no branch node
+==================
+/a||b/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))
+                (ere_branch
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
+    (terminator
+      (newline))))
+
+==================
+ERE content rejects an internal physical newline
+:error
+==================
+{ print /a\
+b/ }
+
+---
+
+==================
+ERE opening boundary rejects an internal physical newline
+:error
+==================
+{ print /\
+a/ }
+
+---
+
+==================
+ERE closing boundary rejects an internal physical newline
+:error
+==================
+{ print /a\
+/ }
+
+---
+
+==================
+An empty ERE cannot span a physical newline
+:error
+==================
+BEGIN { print /\
+/ }
+
+---
+
+==================
+Two slashes after an operand cannot replace division with an empty ERE
+:error
+==================
+BEGIN { print x // }
+
+---
+
+==================
+A continued compound terminator cannot become payload
+:error
+==================
+/[[..\
+].]]/
+
+---
+
+==================
+A missing ERE closing slash before a raw newline is rejected
+:error
+==================
+BEGIN { print /broken
+}
+
+---
+
+==================
+A missing ERE closing slash at EOF is rejected
+:error
+==================
+BEGIN { print /broken
+---
+
+==================
+An ERE class opener ending at a raw newline is rejected
+:error
+==================
+BEGIN { print /[[:
+}
+
+---
+
+==================
+An ERE class name ending at a raw newline is rejected
+:error
+==================
+BEGIN { print /[[:alpha
+}
+
+---
+
+==================
+A range from a leading closer to a hyphen is reversed
+:error
+==================
+/[]--]/
+
+---
+
+==================
+A range from a letter to a hyphen is reversed
+:error
+==================
+/[a---]/
+
+---
+
+==================
+A reversed octal range is rejected
+:error
+==================
+/[\172-\141]/
+
+---
+
+==================
+A reversed Unicode range is rejected
+:error
+==================
+/[ê-é]/
+
+---
+
+==================
+Alternation, grouping, anchors, and repetitions follow ERE hierarchy
+==================
+
+BEGIN { print /^a.(b|c)*?d+?e??f{2}?g{3,}?h{4,5}?$/ }
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression)
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere))
+                                (ere_expression
+                                  (extended_reg_exp
+                                    (ere_branch
+                                      (ere_expression
+                                        (one_char_or_coll_elem_ere
+                                          (ordinary_character))))
+                                    (ere_branch
+                                      (ere_expression
+                                        (one_char_or_coll_elem_ere
+                                          (ordinary_character)))))
+                                  (ere_dupl_symbol
+                                    (repetition_modifier)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character))
+                                  (ere_dupl_symbol
+                                    (repetition_modifier)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character))
+                                  (ere_dupl_symbol
+                                    (repetition_modifier)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character))
+                                  (ere_dupl_symbol
+                                    (duplication_count)
+                                    (repetition_modifier)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character))
+                                  (ere_dupl_symbol
+                                    (duplication_count)
+                                    (repetition_modifier)))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (ordinary_character))
+                                  (ere_dupl_symbol
+                                    (duplication_count)
+                                    (duplication_count)
+                                    (repetition_modifier)))
+                                (ere_expression)))))))))))))))
+    (terminator
+      (newline))))
+
+==================
+ERE groups keep escaped parentheses and leave unmatched closers outside
+==================
+
+/((a|\))))/
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (extended_reg_exp
+                      (ere_branch
+                        (ere_expression
+                          (extended_reg_exp
+                            (ere_branch
+                              (ere_expression
+                                (one_char_or_coll_elem_ere
+                                  (ordinary_character))))
+                            (ere_branch
+                              (ere_expression
+                                (one_char_or_coll_elem_ere
+                                  (quoted_character)))))))))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
+    (terminator
+      (newline))))
+
+==================
+An empty ERE group retains its parentheses without an inner expression
+==================
+/()/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression))))))))
+    (terminator
+      (newline))))
+
+==================
+Nested empty group
+:cst
+==================
+/(())/
+---
+
+0:0 - 0:6   program
+0:0 - 0:6     item
+0:0 - 0:6       pattern: normal_pattern
+0:0 - 0:6         expr
+0:0 - 0:6           non_unary_expr
+0:0 - 0:6             ere
+0:0 - 0:1               "/"
+0:1 - 0:5               expression: extended_reg_exp
+0:1 - 0:5                 ere_branch
+0:1 - 0:5                   ere_expression
+0:1 - 0:2                     "("
+0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                       ere_branch
+0:2 - 0:4                         ere_expression
+0:2 - 0:3                           "("
+0:3 - 0:4                           ")"
+0:4 - 0:5                     ")"
+0:5 - 0:6               "/"
+
+==================
+Concatenated empty group
+:cst
+==================
+/a()b/
+---
+
+0:0 - 0:6   program
+0:0 - 0:6     item
+0:0 - 0:6       pattern: normal_pattern
+0:0 - 0:6         expr
+0:0 - 0:6           non_unary_expr
+0:0 - 0:6             ere
+0:0 - 0:1               "/"
+0:1 - 0:5               expression: extended_reg_exp
+0:1 - 0:5                 ere_branch
+0:1 - 0:2                   ere_expression
+0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                       ordinary_character `a`
+0:2 - 0:4                   ere_expression
+0:2 - 0:3                     "("
+0:3 - 0:4                     ")"
+0:4 - 0:5                   ere_expression
+0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                       ordinary_character `b`
+0:5 - 0:6               "/"
+
+==================
+Left alternation empty group
+:cst
+==================
+/()|a/
+---
+
+0:0 - 0:6   program
+0:0 - 0:6     item
+0:0 - 0:6       pattern: normal_pattern
+0:0 - 0:6         expr
+0:0 - 0:6           non_unary_expr
+0:0 - 0:6             ere
+0:0 - 0:1               "/"
+0:1 - 0:5               expression: extended_reg_exp
+0:1 - 0:3                 ere_branch
+0:1 - 0:3                   ere_expression
+0:1 - 0:2                     "("
+0:2 - 0:3                     ")"
+0:3 - 0:4                 "|"
+0:4 - 0:5                 ere_branch
+0:4 - 0:5                   ere_expression
+0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                       ordinary_character `a`
+0:5 - 0:6               "/"
+
+==================
+Right alternation empty group
+:cst
+==================
+/(a|())/
+---
+
+0:0 - 0:8   program
+0:0 - 0:8     item
+0:0 - 0:8       pattern: normal_pattern
+0:0 - 0:8         expr
+0:0 - 0:8           non_unary_expr
+0:0 - 0:8             ere
+0:0 - 0:1               "/"
+0:1 - 0:7               expression: extended_reg_exp
+0:1 - 0:7                 ere_branch
+0:1 - 0:7                   ere_expression
+0:1 - 0:2                     "("
+0:2 - 0:6                     expression: extended_reg_exp
+0:2 - 0:3                       ere_branch
+0:2 - 0:3                         ere_expression
+0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                             ordinary_character `a`
+0:3 - 0:4                       "|"
+0:4 - 0:6                       ere_branch
+0:4 - 0:6                         ere_expression
+0:4 - 0:5                           "("
+0:5 - 0:6                           ")"
+0:6 - 0:7                     ")"
+0:7 - 0:8               "/"
+
+==================
+Empty group before a literal closer
+:cst
+==================
+/())/
+---
+
+0:0 - 0:5   program
+0:0 - 0:5     item
+0:0 - 0:5       pattern: normal_pattern
+0:0 - 0:5         expr
+0:0 - 0:5           non_unary_expr
+0:0 - 0:5             ere
+0:0 - 0:1               "/"
+0:1 - 0:4               expression: extended_reg_exp
+0:1 - 0:4                 ere_branch
+0:1 - 0:3                   ere_expression
+0:1 - 0:2                     "("
+0:2 - 0:3                     ")"
+0:3 - 0:4                   ere_expression
+0:3 - 0:4                     one_char_or_coll_elem_ere
+0:3 - 0:4                       ordinary_character `)`
+0:4 - 0:5               "/"
+
+==================
+A leading empty group branch has no branch node
+==================
+/(|a)/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (extended_reg_exp
+                      (ere_branch
+                        (ere_expression
+                          (one_char_or_coll_elem_ere
+                            (ordinary_character)))))))))))))
+    (terminator
+      (newline))))
+
+==================
+A trailing empty group branch has no branch node
+==================
+/(a|)/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (extended_reg_exp
+                      (ere_branch
+                        (ere_expression
+                          (one_char_or_coll_elem_ere
+                            (ordinary_character)))))))))))))
+    (terminator
+      (newline))))
+
+==================
+An alternation-only group retains its expression without branches
+==================
+/(|)/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (extended_reg_exp)))))))))
+    (terminator
+      (newline))))
+
+==================
+An empty group branch preserves the following ordinary closing parenthesis
+==================
+/(a|)b)/
+
+---
+
+(program
+  (item_list
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (extended_reg_exp
+                      (ere_branch
+                        (ere_expression
+                          (one_char_or_coll_elem_ere
+                            (ordinary_character))))))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character)))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
+    (terminator
+      (newline))))
+
+==================
+An empty ERE group cannot span a physical newline
+:error
+==================
+BEGIN { print /(\
+)/ }
+
+---
+
+==================
+A continued closing parenthesis cannot supply a nested ERE branch
+:error
+==================
+/((a|\
+)b)\
+)/
+
+---
+
+==================
+A group interval rejects reversed bounds
+:error
+==================
+/(ab){2,1}/
+---
+
+==================
+Escapes in AWK preserve source-neutral ERE classifications
 ==================
 
 BEGIN { print /\/\\\.\[\(\*\+\?\{\|\^\$\a\b\f\n\r\t\v\1\12\1234\0000\400\052\057\134.\q\x\"/ }
 
-------------------
+---
 
 (program
   (item_list
@@ -271,61 +1492,12 @@ BEGIN { print /\/\\\.\[\(\*\+\?\{\|\^\$\a\b\f\n\r\t\v\1\12\1234\0000\400\052\057
       (newline))))
 
 ==================
-a match operator accepts an ERE operand
+Escaped slashes remain whole atoms across ERE contexts
 ==================
 
-# slash
-BEGIN {
-  print x ~ /a/
-}
+BEGIN { print /\/[\/][[.a\/b.]][[=a\/b=]]/ }
 
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline)
-      (comment)
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (non_unary_print_expr
-                            (lvalue
-                              (name)))
-                          (print_expr
-                            (non_unary_print_expr
-                              (ere
-                                (extended_reg_exp
-                                  (ere_branch
-                                    (ere_expression
-                                      (one_char_or_coll_elem_ere
-                                        (ordinary_character)))))))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a leading plus and trailing hyphen remain bracket list literals
-==================
-
-BEGIN { print /[+-]?[a]/ }
-
-------------------
+---
 
 (program
   (item_list
@@ -351,15 +1523,8 @@ BEGIN { print /[+-]?[a]/ }
                               (ere_branch
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single)))))))))
-                                  (ere_dupl_symbol))
+                                    (ordinary_character
+                                      (escaped_delimiter))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
                                     (bracket_expression
@@ -369,152 +1534,299 @@ BEGIN { print /[+-]?[a]/ }
                                             (expression_term
                                               (single_expression
                                                 (end_range
-                                                  (collating_element_single))))))))))))))))))))))))
+                                                  (collating_element
+                                                    (escaped_delimiter)))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_symbol
+                                                    (collating_element
+                                                      (collating_element_content)
+                                                      (escaped_delimiter)
+                                                      (collating_element_content))))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (equivalence_class
+                                                  (collating_element
+                                                    (collating_element_content)
+                                                    (escaped_delimiter)
+                                                    (collating_element_content)))))))))))))))))))))))))
     (terminator
       (newline))))
 
 ==================
-initial closers and hyphens can start ordered ranges
+An ERE escape after its opening slash is not a continuation
+:cst
 ==================
-BEGIN { print /[]-a][---]/ }
+{ print /\=/, /\foo/ }
 
-------------------
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:22       item: item
+0:0  - 0:22         action: action
+0:0  - 0:1            "{"
+0:2  - 0:20           body: unterminated_statement_list
+0:2  - 0:20             unterminated_statement
+0:2  - 0:20               statement: terminatable_statement
+0:2  - 0:20                 simple_statement
+0:2  - 0:20                   print_statement
+0:2  - 0:20                     statement: simple_print_statement
+0:2  - 0:7                        print_keyword `print`
+0:8  - 0:20                       arguments: print_expr_list
+0:8  - 0:12                         print_expr
+0:8  - 0:12                           non_unary_print_expr
+0:8  - 0:12                             ere
+0:8  - 0:9                                "/"
+0:9  - 0:11                               expression: extended_reg_exp
+0:9  - 0:11                                 ere_branch
+0:9  - 0:11                                   ere_expression
+0:9  - 0:11                                     one_char_or_coll_elem_ere
+0:9  - 0:11                                       escape_sequence `\\=`
+0:11 - 0:12                               "/"
+0:12 - 0:13                         ","
+0:14 - 0:20                         print_expr
+0:14 - 0:20                           non_unary_print_expr
+0:14 - 0:20                             ere
+0:14 - 0:15                               "/"
+0:15 - 0:19                               expression: extended_reg_exp
+0:15 - 0:19                                 ere_branch
+0:15 - 0:17                                   ere_expression
+0:15 - 0:17                                     one_char_or_coll_elem_ere
+0:15 - 0:17                                       ordinary_character
+0:15 - 0:17                                         escape: escape_sequence `\\f`
+0:17 - 0:18                                   ere_expression
+0:17 - 0:18                                     one_char_or_coll_elem_ere
+0:17 - 0:18                                       ordinary_character `o`
+0:18 - 0:19                                   ere_expression
+0:18 - 0:19                                     one_char_or_coll_elem_ere
+0:18 - 0:19                                       ordinary_character `o`
+0:19 - 0:20                               "/"
+0:21 - 0:22           "}"
+0:22 - 1:0        terminator: terminator
+0:22 - 1:0          newline
+0:22 - 0:23           `\n`
+
+==================
+Ordinary characters and complete escapes retain their source ranges
+:cst
+==================
+/a é)}.\n\/\\\141\q(a*?)/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:26       item: item
+0:0  - 0:26         pattern: normal_pattern
+0:0  - 0:26           expr
+0:0  - 0:26             non_unary_expr
+0:0  - 0:26               ere
+0:0  - 0:1                  "/"
+0:1  - 0:25                 expression: extended_reg_exp
+0:1  - 0:25                   ere_branch
+0:1  - 0:2                      ere_expression
+0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                          ordinary_character `a`
+0:2  - 0:3                      ere_expression
+0:2  - 0:3                        one_char_or_coll_elem_ere
+0:2  - 0:3                          ordinary_character ` `
+0:3  - 0:5                      ere_expression
+0:3  - 0:5                        one_char_or_coll_elem_ere
+0:3  - 0:5                          ordinary_character `é`
+0:5  - 0:6                      ere_expression
+0:5  - 0:6                        one_char_or_coll_elem_ere
+0:5  - 0:6                          ordinary_character `)`
+0:6  - 0:7                      ere_expression
+0:6  - 0:7                        one_char_or_coll_elem_ere
+0:6  - 0:7                          ordinary_character `}`
+0:7  - 0:8                      ere_expression
+0:7  - 0:8                        one_char_or_coll_elem_ere
+0:7  - 0:8                          "."
+0:8  - 0:10                     ere_expression
+0:8  - 0:10                       one_char_or_coll_elem_ere
+0:8  - 0:10                         ordinary_character
+0:8  - 0:10                           escape: escape_sequence `\\n`
+0:10 - 0:12                     ere_expression
+0:10 - 0:12                       one_char_or_coll_elem_ere
+0:10 - 0:12                         ordinary_character
+0:10 - 0:12                           escape: escaped_delimiter `\\/`
+0:12 - 0:14                     ere_expression
+0:12 - 0:14                       one_char_or_coll_elem_ere
+0:12 - 0:14                         quoted_character `\\\\`
+0:14 - 0:18                     ere_expression
+0:14 - 0:18                       one_char_or_coll_elem_ere
+0:14 - 0:18                         escape_sequence `\\141`
+0:18 - 0:20                     ere_expression
+0:18 - 0:20                       one_char_or_coll_elem_ere
+0:18 - 0:20                         escape_sequence `\\q`
+0:20 - 0:25                     ere_expression
+0:20 - 0:21                       "("
+0:21 - 0:24                       expression: extended_reg_exp
+0:21 - 0:24                         ere_branch
+0:21 - 0:24                           ere_expression
+0:21 - 0:22                             one_char_or_coll_elem_ere
+0:21 - 0:22                               ordinary_character `a`
+0:22 - 0:24                             ere_dupl_symbol
+0:22 - 0:23                               "*"
+0:23 - 0:24                               modifier: repetition_modifier `?`
+0:24 - 0:25                       ")"
+0:25 - 0:26                 "/"
+0:26 - 1:0        terminator: terminator
+0:26 - 1:0          newline
+0:26 - 0:27           `\n`
+
+==================
+A blank before an escape remains content in every literal position
+:cst
+==================
+/ \.[ \]][[. \..]]/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:19       item: item
+0:0  - 0:19         pattern: normal_pattern
+0:0  - 0:19           expr
+0:0  - 0:19             non_unary_expr
+0:0  - 0:19               ere
+0:0  - 0:1                  "/"
+0:1  - 0:18                 expression: extended_reg_exp
+0:1  - 0:18                   ere_branch
+0:1  - 0:2                      ere_expression
+0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                          ordinary_character ` `
+0:2  - 0:4                      ere_expression
+0:2  - 0:4                        one_char_or_coll_elem_ere
+0:2  - 0:4                          quoted_character `\\.`
+0:4  - 0:9                      ere_expression
+0:4  - 0:9                        one_char_or_coll_elem_ere
+0:4  - 0:9                          bracket_expression
+0:4  - 0:5                            "["
+0:5  - 0:8                            matching_list
+0:5  - 0:8                              bracket_list
+0:5  - 0:8                                follow_list
+0:5  - 0:6                                  expression_term
+0:5  - 0:6                                    single_expression
+0:5  - 0:6                                      end_range
+0:5  - 0:6                                        collating_element_single ` `
+0:6  - 0:8                                  expression_term
+0:6  - 0:8                                    single_expression
+0:6  - 0:8                                      end_range
+0:6  - 0:8                                        collating_element
+0:6  - 0:8                                          escape_sequence `\\]`
+0:8  - 0:9                            "]"
+0:9  - 0:18                     ere_expression
+0:9  - 0:18                       one_char_or_coll_elem_ere
+0:9  - 0:18                         bracket_expression
+0:9  - 0:10                           "["
+0:10 - 0:17                           matching_list
+0:10 - 0:17                             bracket_list
+0:10 - 0:17                               follow_list
+0:10 - 0:17                                 expression_term
+0:10 - 0:17                                   single_expression
+0:10 - 0:17                                     end_range
+0:10 - 0:17                                       collating_symbol
+0:10 - 0:11                                         "["
+0:11 - 0:12                                         "."
+0:12 - 0:15                                         element: collating_element
+0:12 - 0:13                                           collating_element_content ` `
+0:13 - 0:15                                           escape_sequence `\\.`
+0:15 - 0:16                                         "."
+0:16 - 0:17                                         "]"
+0:17 - 0:18                           "]"
+0:18 - 0:19                 "/"
+0:19 - 1:0        terminator: terminator
+0:19 - 1:0          newline
+0:19 - 0:20           `\n`
+
+==================
+A literal brace permits following blank and octal escape content
+==================
+/a{ \1}/
+
+---
 
 (program
   (item_list
     (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (range_expression
-                                                (start_range
-                                                  (end_range
-                                                    (collating_element_single)))
-                                                (end_range
-                                                  (collating_element_single))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (range_expression
-                                                (start_range
-                                                  (end_range
-                                                    (collating_element_single)))))))))))))))))))))))))
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (ere
+              (extended_reg_exp
+                (ere_branch
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character)))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character)))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character)))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (escape_sequence)))
+                  (ere_expression
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))))))))))
     (terminator
       (newline))))
 
 ==================
-matching and nonmatching lists preserve first bracket and last hyphen
+ERE escape rejects NUL
+:error
 ==================
+{ print /a\ / }
 
-BEGIN { print /[]a-][^]b-][-][^-]/ }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (nonmatching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (nonmatching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))))))))))))))))))))))
-    (terminator
-      (newline))))
+---
 
 ==================
-ranges, collating forms, classes, and escapes preserve bracket hierarchy
+A blank after an ERE class opening cannot expose a backslash as a continuation
+:error
+==================
+/[[: \alpha:]]/
+
+---
+
+==================
+A blank after an ERE class name cannot expose a backslash as a continuation
+:error
+==================
+/[[:alpha \:]]/
+
+---
+
+==================
+Escaped hyphens cannot hide shared range endpoints
+:error
+==================
+/[a\055m\055z]/
+
+---
+
+==================
+Ranges, collating forms, classes, and escapes preserve bracket hierarchy
 ==================
 
 BEGIN { print /[a-c][[][[.ch.]][[.a.b.]][[.-.]][[=a=]][[=a=b=]][[:alpha:]][\q\/]/ }
 
-------------------
+---
 
 (program
   (item_list
@@ -644,135 +1956,12 @@ BEGIN { print /[a-c][[][[.ch.]][[.a.b.]][[.-.]][[=a=]][[=a=b=]][[:alpha:]][\q\/]
       (newline))))
 
 ==================
-alternation, grouping, anchors, and repetitions follow ERE hierarchy
-==================
-
-BEGIN { print /^a.(b|c)*?d+?e??f{2}?g{3,}?h{4,5}?$/ }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression)
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere))
-                                (ere_expression
-                                  (extended_reg_exp
-                                    (ere_branch
-                                      (ere_expression
-                                        (one_char_or_coll_elem_ere
-                                          (ordinary_character))))
-                                    (ere_branch
-                                      (ere_expression
-                                        (one_char_or_coll_elem_ere
-                                          (ordinary_character)))))
-                                  (ere_dupl_symbol
-                                    (repetition_modifier)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character))
-                                  (ere_dupl_symbol
-                                    (repetition_modifier)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character))
-                                  (ere_dupl_symbol
-                                    (repetition_modifier)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character))
-                                  (ere_dupl_symbol
-                                    (duplication_count)
-                                    (repetition_modifier)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character))
-                                  (ere_dupl_symbol
-                                    (duplication_count)
-                                    (repetition_modifier)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character))
-                                  (ere_dupl_symbol
-                                    (duplication_count)
-                                    (duplication_count)
-                                    (repetition_modifier)))
-                                (ere_expression)))))))))))))))
-    (terminator
-      (newline))))
-
-==================
-closing ERE special characters remain quoted characters
-==================
-
-BEGIN { print /\)\}\]/ }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (quoted_character)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (quoted_character)))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (quoted_character)))))))))))))))))
-    (terminator
-      (newline))))
-
-==================
-hash stays regex content in escape and compound bracket positions
+Hash stays regex content in escape and compound bracket positions
 ==================
 
 BEGIN { print /\#[\#][[.#.]][[=#=]]/ }
 
-------------------
+---
 
 (program
   (item_list
@@ -835,82 +2024,10 @@ BEGIN { print /\#[\#][[.#.]][[=#=]]/ }
       (newline))))
 
 ==================
-range expressions end at a hyphen anywhere in the list
-==================
-
-BEGIN { print /[%--@][%---][^--@]/ }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (range_expression
-                                                (start_range
-                                                  (end_range
-                                                    (collating_element_single)))))
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element_single))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (range_expression
-                                                (start_range
-                                                  (end_range
-                                                    (collating_element_single)))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (nonmatching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (range_expression
-                                                (start_range
-                                                  (end_range
-                                                    (collating_element_single)))
-                                                (end_range
-                                                  (collating_element_single))))))))))))))))))))))))
-    (terminator
-      (newline))))
-
-==================
-circumflex inside a collating symbol remains a collating element
+Circumflex inside a collating symbol remains a collating element
 ==================
 /[[.^.]]/
-------------------
+---
 
 (program
   (item
@@ -933,12 +2050,12 @@ circumflex inside a collating symbol remains a collating element
                                     (collating_element_single)))))))))))))))))))
 
 ==================
-collating payloads preserve literal fragments around escapes
+Collating payloads preserve literal fragments around escapes
 ==================
 
 BEGIN { print /[[.a\nb.]][[=a\tb=]][[.a\141-].]][[=日\q犬=]]/ }
 
-------------------
+---
 
 (program
   (item_list
@@ -1021,256 +2138,11 @@ BEGIN { print /[[.a\nb.]][[=a\tb=]][[.a\141-].]][[=日\q犬=]]/ }
       (newline))))
 
 ==================
-escaped slashes remain whole atoms across ERE contexts
-==================
-
-BEGIN { print /\/[\/][[.a\/b.]][[=a\/b=]]/ }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (ere
-                            (extended_reg_exp
-                              (ere_branch
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (ordinary_character
-                                      (escaped_delimiter))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_element
-                                                    (escaped_delimiter)))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (end_range
-                                                  (collating_symbol
-                                                    (collating_element
-                                                      (collating_element_content)
-                                                      (escaped_delimiter)
-                                                      (collating_element_content))))))))))))
-                                (ere_expression
-                                  (one_char_or_coll_elem_ere
-                                    (bracket_expression
-                                      (matching_list
-                                        (bracket_list
-                                          (follow_list
-                                            (expression_term
-                                              (single_expression
-                                                (equivalence_class
-                                                  (collating_element
-                                                    (collating_element_content)
-                                                    (escaped_delimiter)
-                                                    (collating_element_content)))))))))))))))))))))))))
-    (terminator
-      (newline))))
-
-==================
-ERE groups keep escaped parentheses and leave unmatched closers outside
-==================
-
-/((a|\))))/
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (normal_pattern
-        (expr
-          (non_unary_expr
-            (ere
-              (extended_reg_exp
-                (ere_branch
-                  (ere_expression
-                    (extended_reg_exp
-                      (ere_branch
-                        (ere_expression
-                          (extended_reg_exp
-                            (ere_branch
-                              (ere_expression
-                                (one_char_or_coll_elem_ere
-                                  (ordinary_character))))
-                            (ere_branch
-                              (ere_expression
-                                (one_char_or_coll_elem_ere
-                                  (quoted_character)))))))))
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character))))))))))
-    (terminator
-      (newline))))
-
-==================
-an ERE class name retains trailing digits
-:cst
-==================
-/[[:al1:]]/
-------------------
-
-0:0  - 0:11   program
-0:0  - 0:11     item
-0:0  - 0:11       pattern: normal_pattern
-0:0  - 0:11         expr
-0:0  - 0:11           non_unary_expr
-0:0  - 0:11             ere
-0:0  - 0:1                "/"
-0:1  - 0:10               expression: extended_reg_exp
-0:1  - 0:10                 ere_branch
-0:1  - 0:10                   ere_expression
-0:1  - 0:10                     one_char_or_coll_elem_ere
-0:1  - 0:10                       bracket_expression
-0:1  - 0:2                          "["
-0:2  - 0:9                          matching_list
-0:2  - 0:9                            bracket_list
-0:2  - 0:9                              follow_list
-0:2  - 0:9                                expression_term
-0:2  - 0:9                                  single_expression
-0:2  - 0:9                                    character_class
-0:2  - 0:3                                      "["
-0:3  - 0:4                                      ":"
-0:4  - 0:7                                      name: class_name `al1`
-0:7  - 0:8                                      ":"
-0:8  - 0:9                                      "]"
-0:9  - 0:10                         "]"
-0:10 - 0:11               "/"
-
-==================
-a token-boundary continuation preserves closed ERE and operator
-:cst
-==================
-{ print /a/\
-+ 1 }
-
-------------------
-
-0:0  - 2:0    program
-0:0  - 2:0      item_list
-0:0  - 1:5        item: item
-0:0  - 1:5          action: action
-0:0  - 0:1            "{"
-0:2  - 1:3            body: unterminated_statement_list
-0:2  - 1:3              unterminated_statement
-0:2  - 1:3                statement: terminatable_statement
-0:2  - 1:3                  simple_statement
-0:2  - 1:3                    print_statement
-0:2  - 1:3                      statement: simple_print_statement
-0:2  - 0:7                        print_keyword `print`
-0:8  - 1:3                        arguments: print_expr_list
-0:8  - 1:3                          print_expr
-0:8  - 1:3                            non_unary_print_expr
-0:8  - 0:11                             left: non_unary_print_expr
-0:8  - 0:11                               ere
-0:8  - 0:9                                  "/"
-0:9  - 0:10                                 expression: extended_reg_exp
-0:9  - 0:10                                   ere_branch
-0:9  - 0:10                                     ere_expression
-0:9  - 0:10                                       one_char_or_coll_elem_ere
-0:9  - 0:10                                         ordinary_character `a`
-0:10 - 0:11                                 "/"
-0:11 - 0:12                             "\\"
-1:0  - 1:1                              "+"
-1:2  - 1:3                              right: print_expr
-1:2  - 1:3                                non_unary_print_expr
-1:2  - 1:3                                  number
-1:2  - 1:3                                    integer: number_digits `1`
-1:4  - 1:5            "}"
-1:5  - 2:0        terminator: terminator
-1:5  - 2:0          newline
-1:5  - 1:6            `\n`
-
-==================
-an ERE escape after its opening slash is not a continuation
-:cst
-==================
-{ print /\=/, /\foo/ }
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:22       item: item
-0:0  - 0:22         action: action
-0:0  - 0:1            "{"
-0:2  - 0:20           body: unterminated_statement_list
-0:2  - 0:20             unterminated_statement
-0:2  - 0:20               statement: terminatable_statement
-0:2  - 0:20                 simple_statement
-0:2  - 0:20                   print_statement
-0:2  - 0:20                     statement: simple_print_statement
-0:2  - 0:7                        print_keyword `print`
-0:8  - 0:20                       arguments: print_expr_list
-0:8  - 0:12                         print_expr
-0:8  - 0:12                           non_unary_print_expr
-0:8  - 0:12                             ere
-0:8  - 0:9                                "/"
-0:9  - 0:11                               expression: extended_reg_exp
-0:9  - 0:11                                 ere_branch
-0:9  - 0:11                                   ere_expression
-0:9  - 0:11                                     one_char_or_coll_elem_ere
-0:9  - 0:11                                       escape_sequence `\\=`
-0:11 - 0:12                               "/"
-0:12 - 0:13                         ","
-0:14 - 0:20                         print_expr
-0:14 - 0:20                           non_unary_print_expr
-0:14 - 0:20                             ere
-0:14 - 0:15                               "/"
-0:15 - 0:19                               expression: extended_reg_exp
-0:15 - 0:19                                 ere_branch
-0:15 - 0:17                                   ere_expression
-0:15 - 0:17                                     one_char_or_coll_elem_ere
-0:15 - 0:17                                       ordinary_character
-0:15 - 0:17                                         escape: escape_sequence `\\f`
-0:17 - 0:18                                   ere_expression
-0:17 - 0:18                                     one_char_or_coll_elem_ere
-0:17 - 0:18                                       ordinary_character `o`
-0:18 - 0:19                                   ere_expression
-0:18 - 0:19                                     one_char_or_coll_elem_ere
-0:18 - 0:19                                       ordinary_character `o`
-0:19 - 0:20                               "/"
-0:21 - 0:22           "}"
-0:22 - 1:0        terminator: terminator
-0:22 - 1:0          newline
-0:22 - 0:23           `\n`
-
-==================
-an equality closing sequence stays inside a collating symbol
+An equality closing sequence stays inside a collating symbol
 :cst
 ==================
 /[[.=].]]/
-------------------
+---
 
 0:0  - 0:10   program
 0:0  - 0:10     item
@@ -1301,11 +2173,11 @@ an equality closing sequence stays inside a collating symbol
 0:9  - 0:10               "/"
 
 ==================
-a dot closing sequence stays inside an equivalence class
+A dot closing sequence stays inside an equivalence class
 :cst
 ==================
 /[[=.]=]]/
-------------------
+---
 
 0:0  - 0:10   program
 0:0  - 0:10     item
@@ -1335,11 +2207,11 @@ a dot closing sequence stays inside an equivalence class
 0:9  - 0:10               "/"
 
 ==================
-a colon closing sequence stays inside a collating symbol
+A colon closing sequence stays inside a collating symbol
 :cst
 ==================
 /[[.:].]]/
-------------------
+---
 
 0:0  - 0:10   program
 0:0  - 0:10     item
@@ -1370,313 +2242,147 @@ a colon closing sequence stays inside a collating symbol
 0:9  - 0:10               "/"
 
 ==================
-an escaped slash excludes the closing delimiter
-:cst
+A leading plus and trailing hyphen remain bracket list literals
 ==================
-/\//
 
-------------------
+BEGIN { print /[+-]?[a]/ }
 
-0:0 - 1:0   program
-0:0 - 1:0     item_list
-0:0 - 0:4       item: item
-0:0 - 0:4         pattern: normal_pattern
-0:0 - 0:4           expr
-0:0 - 0:4             non_unary_expr
-0:0 - 0:4               ere
-0:0 - 0:1                 "/"
-0:1 - 0:3                 expression: extended_reg_exp
-0:1 - 0:3                   ere_branch
-0:1 - 0:3                     ere_expression
-0:1 - 0:3                       one_char_or_coll_elem_ere
-0:1 - 0:3                         ordinary_character
-0:1 - 0:3                           escape: escaped_delimiter `\\/`
-0:3 - 0:4                 "/"
-0:4 - 1:0       terminator: terminator
-0:4 - 1:0         newline
-0:4 - 0:5           `\n`
+---
 
-==================
-an ERE class name excludes compound delimiters
-:cst
-==================
-/[[:alpha:]]/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:13       item: item
-0:0  - 0:13         pattern: normal_pattern
-0:0  - 0:13           expr
-0:0  - 0:13             non_unary_expr
-0:0  - 0:13               ere
-0:0  - 0:1                  "/"
-0:1  - 0:12                 expression: extended_reg_exp
-0:1  - 0:12                   ere_branch
-0:1  - 0:12                     ere_expression
-0:1  - 0:12                       one_char_or_coll_elem_ere
-0:1  - 0:12                         bracket_expression
-0:1  - 0:2                            "["
-0:2  - 0:11                           matching_list
-0:2  - 0:11                             bracket_list
-0:2  - 0:11                               follow_list
-0:2  - 0:11                                 expression_term
-0:2  - 0:11                                   single_expression
-0:2  - 0:11                                     character_class
-0:2  - 0:3                                        "["
-0:3  - 0:4                                        ":"
-0:4  - 0:9                                        name: class_name `alpha`
-0:9  - 0:10                                       ":"
-0:10 - 0:11                                       "]"
-0:11 - 0:12                           "]"
-0:12 - 0:13                 "/"
-0:13 - 1:0        terminator: terminator
-0:13 - 1:0          newline
-0:13 - 0:14           `\n`
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single)))))))))
+                                  (ere_dupl_symbol))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))))))))))))))))
+    (terminator
+      (newline))))
 
 ==================
-an ERE repetition count remains one leaf
-:cst
+Matching and nonmatching lists preserve first bracket and last hyphen
 ==================
-/a{12}/
 
-------------------
+BEGIN { print /[]a-][^]b-][-][^-]/ }
 
-0:0 - 1:0   program
-0:0 - 1:0     item_list
-0:0 - 0:7       item: item
-0:0 - 0:7         pattern: normal_pattern
-0:0 - 0:7           expr
-0:0 - 0:7             non_unary_expr
-0:0 - 0:7               ere
-0:0 - 0:1                 "/"
-0:1 - 0:6                 expression: extended_reg_exp
-0:1 - 0:6                   ere_branch
-0:1 - 0:6                     ere_expression
-0:1 - 0:2                       one_char_or_coll_elem_ere
-0:1 - 0:2                         ordinary_character `a`
-0:2 - 0:6                       ere_dupl_symbol
-0:2 - 0:3                         "{"
-0:3 - 0:5                         minimum: duplication_count `12`
-0:5 - 0:6                         "}"
-0:6 - 0:7                 "/"
-0:7 - 1:0       terminator: terminator
-0:7 - 1:0         newline
-0:7 - 0:8           `\n`
+---
 
-==================
-interval bounds retain leading zeroes and separate fields
-:cst
-==================
-/a{0001,02}/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:12       item: item
-0:0  - 0:12         pattern: normal_pattern
-0:0  - 0:12           expr
-0:0  - 0:12             non_unary_expr
-0:0  - 0:12               ere
-0:0  - 0:1                  "/"
-0:1  - 0:11                 expression: extended_reg_exp
-0:1  - 0:11                   ere_branch
-0:1  - 0:11                     ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
-0:1  - 0:2                          ordinary_character `a`
-0:2  - 0:11                       ere_dupl_symbol
-0:2  - 0:3                          "{"
-0:3  - 0:7                          minimum: duplication_count `0001`
-0:7  - 0:8                          ","
-0:8  - 0:10                         maximum: duplication_count `02`
-0:10 - 0:11                         "}"
-0:11 - 0:12                 "/"
-0:12 - 1:0        terminator: terminator
-0:12 - 1:0          newline
-0:12 - 0:13           `\n`
-
-==================
-empty groups retain delimiters within alternation and repetition
-:cst
-==================
-/(()|())*?/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:11       item: item
-0:0  - 0:11         pattern: normal_pattern
-0:0  - 0:11           expr
-0:0  - 0:11             non_unary_expr
-0:0  - 0:11               ere
-0:0  - 0:1                  "/"
-0:1  - 0:10                 expression: extended_reg_exp
-0:1  - 0:10                   ere_branch
-0:1  - 0:10                     ere_expression
-0:1  - 0:2                        "("
-0:2  - 0:7                        expression: extended_reg_exp
-0:2  - 0:4                          ere_branch
-0:2  - 0:4                            ere_expression
-0:2  - 0:3                              "("
-0:3  - 0:4                              ")"
-0:4  - 0:5                          "|"
-0:5  - 0:7                          ere_branch
-0:5  - 0:7                            ere_expression
-0:5  - 0:6                              "("
-0:6  - 0:7                              ")"
-0:7  - 0:8                        ")"
-0:8  - 0:10                       ere_dupl_symbol
-0:8  - 0:9                          "*"
-0:9  - 0:10                         modifier: repetition_modifier `?`
-0:10 - 0:11                 "/"
-0:11 - 1:0        terminator: terminator
-0:11 - 1:0          newline
-0:11 - 0:12           `\n`
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (ere
+                            (extended_reg_exp
+                              (ere_branch
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (nonmatching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (matching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))
+                                (ere_expression
+                                  (one_char_or_coll_elem_ere
+                                    (bracket_expression
+                                      (nonmatching_list
+                                        (bracket_list
+                                          (follow_list
+                                            (expression_term
+                                              (single_expression
+                                                (end_range
+                                                  (collating_element_single))))))))))))))))))))))))
+    (terminator
+      (newline))))
 
 ==================
-ordinary characters and complete escapes retain their source ranges
-:cst
-==================
-/a é)}.\n\/\\\141\q(a*?)/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:26       item: item
-0:0  - 0:26         pattern: normal_pattern
-0:0  - 0:26           expr
-0:0  - 0:26             non_unary_expr
-0:0  - 0:26               ere
-0:0  - 0:1                  "/"
-0:1  - 0:25                 expression: extended_reg_exp
-0:1  - 0:25                   ere_branch
-0:1  - 0:2                      ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
-0:1  - 0:2                          ordinary_character `a`
-0:2  - 0:3                      ere_expression
-0:2  - 0:3                        one_char_or_coll_elem_ere
-0:2  - 0:3                          ordinary_character ` `
-0:3  - 0:5                      ere_expression
-0:3  - 0:5                        one_char_or_coll_elem_ere
-0:3  - 0:5                          ordinary_character `é`
-0:5  - 0:6                      ere_expression
-0:5  - 0:6                        one_char_or_coll_elem_ere
-0:5  - 0:6                          ordinary_character `)`
-0:6  - 0:7                      ere_expression
-0:6  - 0:7                        one_char_or_coll_elem_ere
-0:6  - 0:7                          ordinary_character `}`
-0:7  - 0:8                      ere_expression
-0:7  - 0:8                        one_char_or_coll_elem_ere
-0:7  - 0:8                          "."
-0:8  - 0:10                     ere_expression
-0:8  - 0:10                       one_char_or_coll_elem_ere
-0:8  - 0:10                         ordinary_character
-0:8  - 0:10                           escape: escape_sequence `\\n`
-0:10 - 0:12                     ere_expression
-0:10 - 0:12                       one_char_or_coll_elem_ere
-0:10 - 0:12                         ordinary_character
-0:10 - 0:12                           escape: escaped_delimiter `\\/`
-0:12 - 0:14                     ere_expression
-0:12 - 0:14                       one_char_or_coll_elem_ere
-0:12 - 0:14                         quoted_character `\\\\`
-0:14 - 0:18                     ere_expression
-0:14 - 0:18                       one_char_or_coll_elem_ere
-0:14 - 0:18                         escape_sequence `\\141`
-0:18 - 0:20                     ere_expression
-0:18 - 0:20                       one_char_or_coll_elem_ere
-0:18 - 0:20                         escape_sequence `\\q`
-0:20 - 0:25                     ere_expression
-0:20 - 0:21                       "("
-0:21 - 0:24                       expression: extended_reg_exp
-0:21 - 0:24                         ere_branch
-0:21 - 0:24                           ere_expression
-0:21 - 0:22                             one_char_or_coll_elem_ere
-0:21 - 0:22                               ordinary_character `a`
-0:22 - 0:24                             ere_dupl_symbol
-0:22 - 0:23                               "*"
-0:23 - 0:24                               modifier: repetition_modifier `?`
-0:24 - 0:25                       ")"
-0:25 - 0:26                 "/"
-0:26 - 1:0        terminator: terminator
-0:26 - 1:0          newline
-0:26 - 0:27           `\n`
-
-==================
-a blank before an escape remains content in every literal position
-:cst
-==================
-/ \.[ \]][[. \..]]/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:19       item: item
-0:0  - 0:19         pattern: normal_pattern
-0:0  - 0:19           expr
-0:0  - 0:19             non_unary_expr
-0:0  - 0:19               ere
-0:0  - 0:1                  "/"
-0:1  - 0:18                 expression: extended_reg_exp
-0:1  - 0:18                   ere_branch
-0:1  - 0:2                      ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
-0:1  - 0:2                          ordinary_character ` `
-0:2  - 0:4                      ere_expression
-0:2  - 0:4                        one_char_or_coll_elem_ere
-0:2  - 0:4                          quoted_character `\\.`
-0:4  - 0:9                      ere_expression
-0:4  - 0:9                        one_char_or_coll_elem_ere
-0:4  - 0:9                          bracket_expression
-0:4  - 0:5                            "["
-0:5  - 0:8                            matching_list
-0:5  - 0:8                              bracket_list
-0:5  - 0:8                                follow_list
-0:5  - 0:6                                  expression_term
-0:5  - 0:6                                    single_expression
-0:5  - 0:6                                      end_range
-0:5  - 0:6                                        collating_element_single ` `
-0:6  - 0:8                                  expression_term
-0:6  - 0:8                                    single_expression
-0:6  - 0:8                                      end_range
-0:6  - 0:8                                        collating_element
-0:6  - 0:8                                          escape_sequence `\\]`
-0:8  - 0:9                            "]"
-0:9  - 0:18                     ere_expression
-0:9  - 0:18                       one_char_or_coll_elem_ere
-0:9  - 0:18                         bracket_expression
-0:9  - 0:10                           "["
-0:10 - 0:17                           matching_list
-0:10 - 0:17                             bracket_list
-0:10 - 0:17                               follow_list
-0:10 - 0:17                                 expression_term
-0:10 - 0:17                                   single_expression
-0:10 - 0:17                                     end_range
-0:10 - 0:17                                       collating_symbol
-0:10 - 0:11                                         "["
-0:11 - 0:12                                         "."
-0:12 - 0:15                                         element: collating_element
-0:12 - 0:13                                           collating_element_content ` `
-0:13 - 0:15                                           escape_sequence `\\.`
-0:15 - 0:16                                         "."
-0:16 - 0:17                                         "]"
-0:17 - 0:18                           "]"
-0:18 - 0:19                 "/"
-0:19 - 1:0        terminator: terminator
-0:19 - 1:0          newline
-0:19 - 0:20           `\n`
-
-==================
-collating forms separate raw fragments from adjacent escapes
+Collating forms separate raw fragments from adjacent escapes
 :cst
 ==================
 /[[.a\nb.][=é\t犬=][.\/\141\q.]]/
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 1:0      item_list
@@ -1737,52 +2443,12 @@ collating forms separate raw fragments from adjacent escapes
 0:35 - 0:36           `\n`
 
 ==================
-raw compound punctuation spaces and Unicode share one payload leaf
-:cst
-==================
-/[[. a-]🙂.]]/
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:16       item: item
-0:0  - 0:16         pattern: normal_pattern
-0:0  - 0:16           expr
-0:0  - 0:16             non_unary_expr
-0:0  - 0:16               ere
-0:0  - 0:1                  "/"
-0:1  - 0:15                 expression: extended_reg_exp
-0:1  - 0:15                   ere_branch
-0:1  - 0:15                     ere_expression
-0:1  - 0:15                       one_char_or_coll_elem_ere
-0:1  - 0:15                         bracket_expression
-0:1  - 0:2                            "["
-0:2  - 0:14                           matching_list
-0:2  - 0:14                             bracket_list
-0:2  - 0:14                               follow_list
-0:2  - 0:14                                 expression_term
-0:2  - 0:14                                   single_expression
-0:2  - 0:14                                     end_range
-0:2  - 0:14                                       collating_symbol
-0:2  - 0:3                                          "["
-0:3  - 0:4                                          "."
-0:4  - 0:12                                         element: collating_element_multi ` a-]🙂`
-0:12 - 0:13                                         "."
-0:13 - 0:14                                         "]"
-0:14 - 0:15                           "]"
-0:15 - 0:16                 "/"
-0:16 - 1:0        terminator: terminator
-0:16 - 1:0          newline
-0:16 - 0:17           `\n`
-
-==================
-bracket literals distinguish raw brackets and a trailing hyphen
+Bracket literals distinguish raw brackets and a trailing hyphen
 :cst
 ==================
 /[]a[\/\n-]/
 
-------------------
+---
 
 0:0  - 1:0    program
 0:0  - 1:0      item_list
@@ -1831,450 +2497,13 @@ bracket literals distinguish raw brackets and a trailing hyphen
 0:12 - 0:13           `\n`
 
 ==================
-a leading hyphen is a named endpoint before range and list hyphens
-:cst
-==================
-/[--ac-]/
-
-------------------
-
-0:0 - 1:0   program
-0:0 - 1:0     item_list
-0:0 - 0:9       item: item
-0:0 - 0:9         pattern: normal_pattern
-0:0 - 0:9           expr
-0:0 - 0:9             non_unary_expr
-0:0 - 0:9               ere
-0:0 - 0:1                 "/"
-0:1 - 0:8                 expression: extended_reg_exp
-0:1 - 0:8                   ere_branch
-0:1 - 0:8                     ere_expression
-0:1 - 0:8                       one_char_or_coll_elem_ere
-0:1 - 0:8                         bracket_expression
-0:1 - 0:2                           "["
-0:2 - 0:7                           matching_list
-0:2 - 0:7                             bracket_list
-0:2 - 0:6                               follow_list
-0:2 - 0:5                                 expression_term
-0:2 - 0:5                                   range_expression
-0:2 - 0:4                                     start_range
-0:2 - 0:3                                       end_range
-0:2 - 0:3                                         collating_element_single `-`
-0:3 - 0:4                                       "-"
-0:4 - 0:5                                     end_range
-0:4 - 0:5                                       collating_element_single `a`
-0:5 - 0:6                                 expression_term
-0:5 - 0:6                                   single_expression
-0:5 - 0:6                                     end_range
-0:5 - 0:6                                       collating_element_single `c`
-0:6 - 0:7                               "-"
-0:7 - 0:8                           "]"
-0:8 - 0:9                 "/"
-0:9 - 1:0       terminator: terminator
-0:9 - 1:0         newline
-0:9 - 0:10           `\n`
-
-==================
-an empty ERE forms a print argument
-:cst
-==================
-BEGIN { print // }
-------------------
-
-0:0  - 0:18   program
-0:0  - 0:18     item
-0:0  - 0:5        pattern: pattern
-0:0  - 0:5          special_pattern
-0:0  - 0:5            begin_keyword `BEGIN`
-0:6  - 0:18       action: action
-0:6  - 0:7          "{"
-0:8  - 0:16         body: unterminated_statement_list
-0:8  - 0:16           unterminated_statement
-0:8  - 0:16             statement: terminatable_statement
-0:8  - 0:16               simple_statement
-0:8  - 0:16                 print_statement
-0:8  - 0:16                   statement: simple_print_statement
-0:8  - 0:13                     print_keyword `print`
-0:14 - 0:16                     arguments: print_expr_list
-0:14 - 0:16                       print_expr
-0:14 - 0:16                         non_unary_print_expr
-0:14 - 0:16                           ere
-0:14 - 0:15                             "/"
-0:15 - 0:16                             "/"
-0:17 - 0:18         "}"
-
-==================
-an empty ERE forms a match operand
-:cst
-==================
-$0 ~ //
-------------------
-
-0:0 - 0:7   program
-0:0 - 0:7     item
-0:0 - 0:7       pattern: normal_pattern
-0:0 - 0:7         expr
-0:0 - 0:7           non_unary_expr
-0:0 - 0:2             left: non_unary_expr
-0:0 - 0:2               lvalue
-0:0 - 0:1                 "$"
-0:1 - 0:2                 operand: expr
-0:1 - 0:2                   non_unary_expr
-0:1 - 0:2                     number
-0:1 - 0:2                       integer: number_digits `0`
-0:3 - 0:4             "~"
-0:5 - 0:7             right: expr
-0:5 - 0:7               non_unary_expr
-0:5 - 0:7                 ere
-0:5 - 0:6                   "/"
-0:6 - 0:7                   "/"
-
-==================
-an empty ERE forms a builtin argument
-:cst
-==================
-BEGIN { sub(//, "x") }
-------------------
-
-0:0  - 0:22   program
-0:0  - 0:22     item
-0:0  - 0:5        pattern: pattern
-0:0  - 0:5          special_pattern
-0:0  - 0:5            begin_keyword `BEGIN`
-0:6  - 0:22       action: action
-0:6  - 0:7          "{"
-0:8  - 0:20         body: unterminated_statement_list
-0:8  - 0:20           unterminated_statement
-0:8  - 0:20             statement: terminatable_statement
-0:8  - 0:20               simple_statement
-0:8  - 0:20                 expr
-0:8  - 0:20                   non_unary_expr
-0:8  - 0:11                     builtin_func_name `sub`
-0:11 - 0:12                     "("
-0:12 - 0:19                     expr_list
-0:12 - 0:19                       multiple_expr_list
-0:12 - 0:14                         expr
-0:12 - 0:14                           non_unary_expr
-0:12 - 0:14                             ere
-0:12 - 0:13                               "/"
-0:13 - 0:14                               "/"
-0:14 - 0:15                         ","
-0:16 - 0:19                         expr
-0:16 - 0:19                           non_unary_expr
-0:16 - 0:19                             string
-0:16 - 0:17                               "\""
-0:17 - 0:18                               string_content `x`
-0:18 - 0:19                               "\""
-0:19 - 0:20                     ")"
-0:21 - 0:22         "}"
-
-==================
-an empty ERE forms a getline source
-:cst
-==================
-{ getline < // }
-------------------
-
-0:0  - 0:16   program
-0:0  - 0:16     item
-0:0  - 0:16       action: action
-0:0  - 0:1          "{"
-0:2  - 0:14         body: unterminated_statement_list
-0:2  - 0:14           unterminated_statement
-0:2  - 0:14             statement: terminatable_statement
-0:2  - 0:14               simple_statement
-0:2  - 0:14                 expr
-0:2  - 0:14                   non_unary_expr
-0:2  - 0:14                     non_unary_input_function
-0:2  - 0:9                        get: simple_get
-0:2  - 0:9                          getline_keyword `getline`
-0:10 - 0:11                       "<"
-0:12 - 0:14                       source: expr
-0:12 - 0:14                         non_unary_expr
-0:12 - 0:14                           ere
-0:12 - 0:13                             "/"
-0:13 - 0:14                             "/"
-0:15 - 0:16         "}"
-
-==================
-an empty ERE forms a division operand
-:cst
-==================
-BEGIN { print 1 / // }
-------------------
-
-0:0  - 0:22   program
-0:0  - 0:22     item
-0:0  - 0:5        pattern: pattern
-0:0  - 0:5          special_pattern
-0:0  - 0:5            begin_keyword `BEGIN`
-0:6  - 0:22       action: action
-0:6  - 0:7          "{"
-0:8  - 0:20         body: unterminated_statement_list
-0:8  - 0:20           unterminated_statement
-0:8  - 0:20             statement: terminatable_statement
-0:8  - 0:20               simple_statement
-0:8  - 0:20                 print_statement
-0:8  - 0:20                   statement: simple_print_statement
-0:8  - 0:13                     print_keyword `print`
-0:14 - 0:20                     arguments: print_expr_list
-0:14 - 0:20                       print_expr
-0:14 - 0:20                         non_unary_print_expr
-0:14 - 0:15                           left: non_unary_print_expr
-0:14 - 0:15                             number
-0:14 - 0:15                               integer: number_digits `1`
-0:16 - 0:17                           "/"
-0:18 - 0:20                           right: print_expr
-0:18 - 0:20                             non_unary_print_expr
-0:18 - 0:20                               ere
-0:18 - 0:19                                 "/"
-0:19 - 0:20                                 "/"
-0:21 - 0:22         "}"
-
-==================
-an empty ERE precedes division
-:cst
-==================
-BEGIN { print // / 2 }
-------------------
-
-0:0  - 0:22   program
-0:0  - 0:22     item
-0:0  - 0:5        pattern: pattern
-0:0  - 0:5          special_pattern
-0:0  - 0:5            begin_keyword `BEGIN`
-0:6  - 0:22       action: action
-0:6  - 0:7          "{"
-0:8  - 0:20         body: unterminated_statement_list
-0:8  - 0:20           unterminated_statement
-0:8  - 0:20             statement: terminatable_statement
-0:8  - 0:20               simple_statement
-0:8  - 0:20                 print_statement
-0:8  - 0:20                   statement: simple_print_statement
-0:8  - 0:13                     print_keyword `print`
-0:14 - 0:20                     arguments: print_expr_list
-0:14 - 0:20                       print_expr
-0:14 - 0:20                         non_unary_print_expr
-0:14 - 0:16                           left: non_unary_print_expr
-0:14 - 0:16                             ere
-0:14 - 0:15                               "/"
-0:15 - 0:16                               "/"
-0:17 - 0:18                           "/"
-0:19 - 0:20                           right: print_expr
-0:19 - 0:20                             non_unary_print_expr
-0:19 - 0:20                               number
-0:19 - 0:20                                 integer: number_digits `2`
-0:21 - 0:22         "}"
-
-==================
-nested empty group
-:cst
-==================
-/(())/
-------------------
-
-0:0 - 0:6   program
-0:0 - 0:6     item
-0:0 - 0:6       pattern: normal_pattern
-0:0 - 0:6         expr
-0:0 - 0:6           non_unary_expr
-0:0 - 0:6             ere
-0:0 - 0:1               "/"
-0:1 - 0:5               expression: extended_reg_exp
-0:1 - 0:5                 ere_branch
-0:1 - 0:5                   ere_expression
-0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
-0:2 - 0:4                       ere_branch
-0:2 - 0:4                         ere_expression
-0:2 - 0:3                           "("
-0:3 - 0:4                           ")"
-0:4 - 0:5                     ")"
-0:5 - 0:6               "/"
-
-==================
-concatenated empty group
-:cst
-==================
-/a()b/
-------------------
-
-0:0 - 0:6   program
-0:0 - 0:6     item
-0:0 - 0:6       pattern: normal_pattern
-0:0 - 0:6         expr
-0:0 - 0:6           non_unary_expr
-0:0 - 0:6             ere
-0:0 - 0:1               "/"
-0:1 - 0:5               expression: extended_reg_exp
-0:1 - 0:5                 ere_branch
-0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
-0:1 - 0:2                       ordinary_character `a`
-0:2 - 0:4                   ere_expression
-0:2 - 0:3                     "("
-0:3 - 0:4                     ")"
-0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
-0:4 - 0:5                       ordinary_character `b`
-0:5 - 0:6               "/"
-
-==================
-left alternation empty group
-:cst
-==================
-/()|a/
-------------------
-
-0:0 - 0:6   program
-0:0 - 0:6     item
-0:0 - 0:6       pattern: normal_pattern
-0:0 - 0:6         expr
-0:0 - 0:6           non_unary_expr
-0:0 - 0:6             ere
-0:0 - 0:1               "/"
-0:1 - 0:5               expression: extended_reg_exp
-0:1 - 0:3                 ere_branch
-0:1 - 0:3                   ere_expression
-0:1 - 0:2                     "("
-0:2 - 0:3                     ")"
-0:3 - 0:4                 "|"
-0:4 - 0:5                 ere_branch
-0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
-0:4 - 0:5                       ordinary_character `a`
-0:5 - 0:6               "/"
-
-==================
-right alternation empty group
-:cst
-==================
-/(a|())/
-------------------
-
-0:0 - 0:8   program
-0:0 - 0:8     item
-0:0 - 0:8       pattern: normal_pattern
-0:0 - 0:8         expr
-0:0 - 0:8           non_unary_expr
-0:0 - 0:8             ere
-0:0 - 0:1               "/"
-0:1 - 0:7               expression: extended_reg_exp
-0:1 - 0:7                 ere_branch
-0:1 - 0:7                   ere_expression
-0:1 - 0:2                     "("
-0:2 - 0:6                     expression: extended_reg_exp
-0:2 - 0:3                       ere_branch
-0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
-0:2 - 0:3                             ordinary_character `a`
-0:3 - 0:4                       "|"
-0:4 - 0:6                       ere_branch
-0:4 - 0:6                         ere_expression
-0:4 - 0:5                           "("
-0:5 - 0:6                           ")"
-0:6 - 0:7                     ")"
-0:7 - 0:8               "/"
-
-==================
-empty group before a literal closer
-:cst
-==================
-/())/
-------------------
-
-0:0 - 0:5   program
-0:0 - 0:5     item
-0:0 - 0:5       pattern: normal_pattern
-0:0 - 0:5         expr
-0:0 - 0:5           non_unary_expr
-0:0 - 0:5             ere
-0:0 - 0:1               "/"
-0:1 - 0:4               expression: extended_reg_exp
-0:1 - 0:4                 ere_branch
-0:1 - 0:3                   ere_expression
-0:1 - 0:2                     "("
-0:2 - 0:3                     ")"
-0:3 - 0:4                   ere_expression
-0:3 - 0:4                     one_char_or_coll_elem_ere
-0:3 - 0:4                       ordinary_character `)`
-0:4 - 0:5               "/"
-
-==================
-a continuation follows a complete static ERE
-:cst
-==================
-/a/\
-&& /b/
-
-------------------
-
-0:0 - 2:0   program
-0:0 - 2:0     item_list
-0:0 - 1:6       item: item
-0:0 - 1:6         pattern: normal_pattern
-0:0 - 1:6           expr
-0:0 - 1:6             non_unary_expr
-0:0 - 0:3               left: non_unary_expr
-0:0 - 0:3                 ere
-0:0 - 0:1                   "/"
-0:1 - 0:2                   expression: extended_reg_exp
-0:1 - 0:2                     ere_branch
-0:1 - 0:2                       ere_expression
-0:1 - 0:2                         one_char_or_coll_elem_ere
-0:1 - 0:2                           ordinary_character `a`
-0:2 - 0:3                   "/"
-0:3 - 0:4               "\\"
-1:0 - 1:2               operator: and `&&`
-1:3 - 1:6               right: expr
-1:3 - 1:6                 non_unary_expr
-1:3 - 1:6                   ere
-1:3 - 1:4                     "/"
-1:4 - 1:5                     expression: extended_reg_exp
-1:4 - 1:5                       ere_branch
-1:4 - 1:5                         ere_expression
-1:4 - 1:5                           one_char_or_coll_elem_ere
-1:4 - 1:5                             ordinary_character `b`
-1:5 - 1:6                     "/"
-1:6 - 2:0       terminator: terminator
-1:6 - 2:0         newline
-1:6 - 1:7           `\n`
-
-==================
-ERE content rejects an internal physical newline
-:error
-==================
-{ print /a\
-b/ }
-
-------------------
-
-==================
-ERE opening boundary rejects an internal physical newline
-:error
-==================
-{ print /\
-a/ }
-
-------------------
-
-==================
-ERE closing boundary rejects an internal physical newline
-:error
-==================
-{ print /a\
-/ }
-
-------------------
-
-==================
 ERE compound bracket form rejects an internal physical newline
 :error
 ==================
 { print /[[:al\
 pha:]]/ }
 
-------------------
+---
 
 ==================
 ERE bracket range rejects an internal physical newline
@@ -2283,16 +2512,152 @@ ERE bracket range rejects an internal physical newline
 { print /[a-\
 z]/ }
 
-------------------
+---
 
 ==================
-ERE duplication count rejects an internal physical newline
+ERE collating payload rejects NUL
 :error
 ==================
-{ print /a{1\
-2}/ }
+{ print /[[.a .]]/ }
 
-------------------
+---
+
+==================
+A raw hyphen cannot be the sole equivalence class payload
+:error
+==================
+/[[=-=]]/
+
+---
+
+==================
+An empty collating symbol cannot consume a later terminator
+:error
+==================
+/[[..].]]/
+
+---
+
+==================
+An empty equivalence class cannot consume a later terminator
+:error
+==================
+/[[==]=]]/
+
+---
+
+==================
+A raw closing bracket cannot be the sole equivalence class payload
+:error
+==================
+/[[=]=]]/
+
+---
+
+==================
+An escaped slash excludes the closing delimiter
+:cst
+==================
+/\//
+
+---
+
+0:0 - 1:0   program
+0:0 - 1:0     item_list
+0:0 - 0:4       item: item
+0:0 - 0:4         pattern: normal_pattern
+0:0 - 0:4           expr
+0:0 - 0:4             non_unary_expr
+0:0 - 0:4               ere
+0:0 - 0:1                 "/"
+0:1 - 0:3                 expression: extended_reg_exp
+0:1 - 0:3                   ere_branch
+0:1 - 0:3                     ere_expression
+0:1 - 0:3                       one_char_or_coll_elem_ere
+0:1 - 0:3                         ordinary_character
+0:1 - 0:3                           escape: escaped_delimiter `\\/`
+0:3 - 0:4                 "/"
+0:4 - 1:0       terminator: terminator
+0:4 - 1:0         newline
+0:4 - 0:5           `\n`
+
+==================
+An ERE class name excludes compound delimiters
+:cst
+==================
+/[[:alpha:]]/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:13       item: item
+0:0  - 0:13         pattern: normal_pattern
+0:0  - 0:13           expr
+0:0  - 0:13             non_unary_expr
+0:0  - 0:13               ere
+0:0  - 0:1                  "/"
+0:1  - 0:12                 expression: extended_reg_exp
+0:1  - 0:12                   ere_branch
+0:1  - 0:12                     ere_expression
+0:1  - 0:12                       one_char_or_coll_elem_ere
+0:1  - 0:12                         bracket_expression
+0:1  - 0:2                            "["
+0:2  - 0:11                           matching_list
+0:2  - 0:11                             bracket_list
+0:2  - 0:11                               follow_list
+0:2  - 0:11                                 expression_term
+0:2  - 0:11                                   single_expression
+0:2  - 0:11                                     character_class
+0:2  - 0:3                                        "["
+0:3  - 0:4                                        ":"
+0:4  - 0:9                                        name: class_name `alpha`
+0:9  - 0:10                                       ":"
+0:10 - 0:11                                       "]"
+0:11 - 0:12                           "]"
+0:12 - 0:13                 "/"
+0:13 - 1:0        terminator: terminator
+0:13 - 1:0          newline
+0:13 - 0:14           `\n`
+
+==================
+Empty groups retain delimiters within alternation and repetition
+:cst
+==================
+/(()|())*?/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:11       item: item
+0:0  - 0:11         pattern: normal_pattern
+0:0  - 0:11           expr
+0:0  - 0:11             non_unary_expr
+0:0  - 0:11               ere
+0:0  - 0:1                  "/"
+0:1  - 0:10                 expression: extended_reg_exp
+0:1  - 0:10                   ere_branch
+0:1  - 0:10                     ere_expression
+0:1  - 0:2                        "("
+0:2  - 0:7                        expression: extended_reg_exp
+0:2  - 0:4                          ere_branch
+0:2  - 0:4                            ere_expression
+0:2  - 0:3                              "("
+0:3  - 0:4                              ")"
+0:4  - 0:5                          "|"
+0:5  - 0:7                          ere_branch
+0:5  - 0:7                            ere_expression
+0:5  - 0:6                              "("
+0:6  - 0:7                              ")"
+0:7  - 0:8                        ")"
+0:8  - 0:10                       ere_dupl_symbol
+0:8  - 0:9                          "*"
+0:9  - 0:10                         modifier: repetition_modifier `?`
+0:10 - 0:11                 "/"
+0:11 - 1:0        terminator: terminator
+0:11 - 1:0          newline
+0:11 - 0:12           `\n`
 
 ==================
 ERE escaped delimiter rejects an internal physical newline
@@ -2301,373 +2666,76 @@ ERE escaped delimiter rejects an internal physical newline
 { print /a\\
 /b/ }
 
-------------------
+---
 
 ==================
-an empty ERE cannot span a physical newline
-:error
-==================
-BEGIN { print /\
-/ }
-
-------------------
-
-==================
-ERE collating payload rejects NUL
-:error
-==================
-{ print /[[.a .]]/ }
-
-------------------
-
-==================
-ERE escape rejects NUL
-:error
-==================
-{ print /a\ / }
-
-------------------
-
-==================
-a leading empty ERE branch has no branch node
-==================
-/|a/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))))))))) (terminator (newline))))
-
-==================
-a trailing empty ERE branch has no branch node
-==================
-/a|/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))))))))) (terminator (newline))))
-
-==================
-an empty ERE group cannot span a physical newline
-:error
-==================
-BEGIN { print /(\
-)/ }
-
-------------------
-
-==================
-a leading empty group branch has no branch node
-==================
-/(|a)/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character))))))))))))) (terminator (newline))))
-
-==================
-a trailing empty group branch has no branch node
-==================
-/(a|)/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character))))))))))))) (terminator (newline))))
-
-==================
-an alternation-only group retains its expression without branches
-==================
-/(|)/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (extended_reg_exp))))))))) (terminator (newline))))
-
-==================
-a middle empty ERE branch has no branch node
-==================
-/a||b/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))) (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))))))))) (terminator (newline))))
-
-==================
-an empty group branch preserves the following ordinary closing parenthesis
-==================
-/(a|)b)/
-
-------------------
-
-(program (item_list (item (normal_pattern (expr (non_unary_expr (ere (extended_reg_exp (ere_branch (ere_expression (extended_reg_exp (ere_branch (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))))) (ere_expression (one_char_or_coll_elem_ere (ordinary_character))) (ere_expression (one_char_or_coll_elem_ere (ordinary_character)))))))))) (terminator (newline))))
-
-==================
-a continued closing parenthesis cannot supply a nested ERE branch
-:error
-==================
-/((a|\
-)b)\
-)/
-
-------------------
-
-==================
-two slashes after an operand cannot replace division with an empty ERE
-:error
-==================
-BEGIN { print x // }
-
-------------------
-
-==================
-hashes inside ERE class names and interval counts are rejected
-:error
-==================
-BEGIN {
-  print /[[:alpha#:]]/
-  print /a{2#}/
-  print /[[:#:]]/
-}
-
-------------------
-
-==================
-a literal brace permits following blank and octal escape content
-==================
-/a{ \1}/
-
-------------------
-
-(program
-  (item_list
-    (item
-      (normal_pattern
-        (expr
-          (non_unary_expr
-            (ere
-              (extended_reg_exp
-                (ere_branch
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character)))
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character)))
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character)))
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (escape_sequence)))
-                  (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character))))))))))
-    (terminator
-      (newline))))
-
-==================
-a blank after an ERE interval count cannot expose a backslash as a continuation
-:error
-==================
-/a{1 \}/
-
-------------------
-
-==================
-a blank after an ERE interval separator cannot expose a backslash as a continuation
-:error
-==================
-/a{1, \2}/
-
-------------------
-
-==================
-a blank after an ERE interval maximum cannot expose a backslash as a continuation
-:error
-==================
-/a{1,2	\}/
-
-------------------
-
-==================
-a blank after an ERE class opening cannot expose a backslash as a continuation
-:error
-==================
-/[[: \alpha:]]/
-
-------------------
-
-==================
-a blank after an ERE class name cannot expose a backslash as a continuation
-:error
-==================
-/[[:alpha \:]]/
-
-------------------
-
-==================
-a raw hyphen cannot be the sole equivalence class payload
-:error
-==================
-/[[=-=]]/
-
-------------------
-
-==================
-an empty collating symbol cannot consume a later terminator
-:error
-==================
-/[[..].]]/
-
-------------------
-
-==================
-an empty equivalence class cannot consume a later terminator
-:error
-==================
-/[[==]=]]/
-
-------------------
-
-==================
-a continued compound terminator cannot become payload
-:error
-==================
-/[[..\
-].]]/
-
-------------------
-
-==================
-a raw closing bracket cannot be the sole equivalence class payload
-:error
-==================
-/[[=]=]]/
-
-------------------
-
-==================
-a missing ERE closing slash before a raw newline is rejected
-:error
-==================
-BEGIN { print /broken
-}
-
-------------------
-
-==================
-a missing ERE closing slash at EOF is rejected
-:error
-==================
-BEGIN { print /broken
-------------------
-
-==================
-an ERE class opener ending at a raw newline is rejected
-:error
-==================
-BEGIN { print /[[:
-}
-
-------------------
-
-==================
-an ERE class name ending at a raw newline is rejected
-:error
-==================
-BEGIN { print /[[:alpha
-}
-
-------------------
-
-==================
-an ERE interval opener ending at a raw newline is rejected
-:error
-==================
-BEGIN { print /a{
-}
-
-------------------
-
-==================
-an ERE interval count ending at a raw newline is rejected
-:error
-==================
-BEGIN { print /a{1,
-}
-
-------------------
-
-==================
-an alternation-only ERE retains its operator without empty branches
+An ERE repetition count remains one leaf
 :cst
 ==================
-/|/
+/a{12}/
 
-------------------
+---
 
 0:0 - 1:0   program
 0:0 - 1:0     item_list
-0:0 - 0:3       item: item
-0:0 - 0:3         pattern: normal_pattern
-0:0 - 0:3           expr
-0:0 - 0:3             non_unary_expr
-0:0 - 0:3               ere
+0:0 - 0:7       item: item
+0:0 - 0:7         pattern: normal_pattern
+0:0 - 0:7           expr
+0:0 - 0:7             non_unary_expr
+0:0 - 0:7               ere
 0:0 - 0:1                 "/"
-0:1 - 0:2                 expression: extended_reg_exp
-0:1 - 0:2                   "|"
-0:2 - 0:3                 "/"
-0:3 - 1:0       terminator: terminator
-0:3 - 1:0         newline
-0:3 - 0:4           `\n`
+0:1 - 0:6                 expression: extended_reg_exp
+0:1 - 0:6                   ere_branch
+0:1 - 0:6                     ere_expression
+0:1 - 0:2                       one_char_or_coll_elem_ere
+0:1 - 0:2                         ordinary_character `a`
+0:2 - 0:6                       ere_dupl_symbol
+0:2 - 0:3                         "{"
+0:3 - 0:5                         minimum: duplication_count `12`
+0:5 - 0:6                         "}"
+0:6 - 0:7                 "/"
+0:7 - 1:0       terminator: terminator
+0:7 - 1:0         newline
+0:7 - 0:8           `\n`
 
 ==================
-an interval rejects a lower bound above its maximum
-:error
+Interval bounds retain leading zeroes and separate fields
+:cst
 ==================
-/a{2,1}/
-------------------
+/a{0001,02}/
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:12       item: item
+0:0  - 0:12         pattern: normal_pattern
+0:0  - 0:12           expr
+0:0  - 0:12             non_unary_expr
+0:0  - 0:12               ere
+0:0  - 0:1                  "/"
+0:1  - 0:11                 expression: extended_reg_exp
+0:1  - 0:11                   ere_branch
+0:1  - 0:11                     ere_expression
+0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                          ordinary_character `a`
+0:2  - 0:11                       ere_dupl_symbol
+0:2  - 0:3                          "{"
+0:3  - 0:7                          minimum: duplication_count `0001`
+0:7  - 0:8                          ","
+0:8  - 0:10                         maximum: duplication_count `02`
+0:10 - 0:11                         "}"
+0:11 - 0:12                 "/"
+0:12 - 1:0        terminator: terminator
+0:12 - 1:0          newline
+0:12 - 0:13           `\n`
 
 ==================
-leading zeroes cannot hide reversed interval bounds
-:error
-==================
-/a{0002,0001}/
-------------------
-
-==================
-an interval rejects a shorter maximum despite its larger first digit
-:error
-==================
-/a{100,99}/
-------------------
-
-==================
-an interval rejects a count larger than a machine integer
-:error
-==================
-/a{184467440737095516161,184467440737095516160}/
-------------------
-
-==================
-a group interval rejects reversed bounds
-:error
-==================
-/(ab){2,1}/
-------------------
-
-==================
-a following repetition modifier cannot repair reversed bounds
-:error
-==================
-/a{2,1}?/
-------------------
-
-==================
-interval count boundaries preserve minimum and maximum fields
+Interval count boundaries preserve minimum and maximum fields
 ==================
 /a{254}b{255}c{0,255}d{255,}/
 
-------------------
+---
 
 (program
   (item_list
@@ -2679,28 +2747,36 @@ interval count boundaries preserve minimum and maximum fields
               expression: (extended_reg_exp
                 (ere_branch
                   (ere_expression
-                    (one_char_or_coll_elem_ere (ordinary_character))
-                    (ere_dupl_symbol minimum: (duplication_count)))
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))
+                    (ere_dupl_symbol
+                      minimum: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere (ordinary_character))
-                    (ere_dupl_symbol minimum: (duplication_count)))
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))
+                    (ere_dupl_symbol
+                      minimum: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere (ordinary_character))
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))
                     (ere_dupl_symbol
                       minimum: (duplication_count)
                       maximum: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere (ordinary_character))
-                    (ere_dupl_symbol minimum: (duplication_count))))))))))
-    terminator: (terminator (newline))))
+                    (one_char_or_coll_elem_ere
+                      (ordinary_character))
+                    (ere_dupl_symbol
+                      minimum: (duplication_count))))))))))
+    terminator: (terminator
+      (newline))))
 
 ==================
-a missing interval minimum leaves each literal character in place
+A missing interval minimum leaves each literal character in place
 :cst
 ==================
 /{,2}/
 
-------------------
+---
 
 0:0 - 1:0   program
 0:0 - 1:0     item_list
@@ -2730,122 +2806,164 @@ a missing interval minimum leaves each literal character in place
 0:6 - 0:7           `\n`
 
 ==================
-an exact interval count cannot exceed 255
+ERE duplication count rejects an internal physical newline
+:error
+==================
+{ print /a{1\
+2}/ }
+
+---
+
+==================
+Hashes inside ERE class names and interval counts are rejected
+:error
+==================
+BEGIN {
+  print /[[:alpha#:]]/
+  print /a{2#}/
+  print /[[:#:]]/
+}
+
+---
+
+==================
+A blank after an ERE interval count cannot expose a backslash as a continuation
+:error
+==================
+/a{1 \}/
+
+---
+
+==================
+A blank after an ERE interval separator cannot expose a backslash as a continuation
+:error
+==================
+/a{1, \2}/
+
+---
+
+==================
+A blank after an ERE interval maximum cannot expose a backslash as a continuation
+:error
+==================
+/a{1,2	\}/
+
+---
+
+==================
+An ERE interval opener ending at a raw newline is rejected
+:error
+==================
+BEGIN { print /a{
+}
+
+---
+
+==================
+An ERE interval count ending at a raw newline is rejected
+:error
+==================
+BEGIN { print /a{1,
+}
+
+---
+
+==================
+An interval rejects a lower bound above its maximum
+:error
+==================
+/a{2,1}/
+---
+
+==================
+Leading zeroes cannot hide reversed interval bounds
+:error
+==================
+/a{0002,0001}/
+---
+
+==================
+An interval rejects a shorter maximum despite its larger first digit
+:error
+==================
+/a{100,99}/
+---
+
+==================
+An interval rejects a count larger than a machine integer
+:error
+==================
+/a{184467440737095516161,184467440737095516160}/
+---
+
+==================
+A following repetition modifier cannot repair reversed bounds
+:error
+==================
+/a{2,1}?/
+---
+
+==================
+An exact interval count cannot exceed 255
 :error
 ==================
 /a{256}/
-------------------
+---
 
 ==================
-an interval maximum cannot exceed 255
+An interval maximum cannot exceed 255
 :error
 ==================
 /a{1,256}/
-------------------
+---
 
 ==================
-an open interval maximum does not remove the minimum limit
+An open interval maximum does not remove the minimum limit
 :error
 ==================
 /a{256,}/
-------------------
+---
 
 ==================
-leading zeroes cannot hide a count above the limit
+Leading zeroes cannot hide a count above the limit
 :error
 ==================
 /a{000256}/
-------------------
+---
 
 ==================
-a digit commits an incomplete interval instead of a literal brace
+A digit commits an incomplete interval instead of a literal brace
 :error
 ==================
 /a{1x}/
-------------------
+---
 
 ==================
-an interval cannot be a literal brace when its operand is missing
+An interval cannot be a literal brace when its operand is missing
 :error
 ==================
 /{2}/
-------------------
+---
 
 ==================
-a range from a leading closer to a hyphen is reversed
-:error
+An alternation-only ERE retains its operator without empty branches
+:cst
 ==================
-/[]--]/
+/|/
 
-------------------
+---
 
-==================
-a range from a letter to a hyphen is reversed
-:error
-==================
-/[a---]/
-
-------------------
-
-==================
-a reversed octal range is rejected
-:error
-==================
-/[\172-\141]/
-
-------------------
-
-==================
-a reversed Unicode range is rejected
-:error
-==================
-/[ê-é]/
-
-------------------
-
-==================
-escaped hyphens cannot hide shared range endpoints
-:error
-==================
-/[a\055m\055z]/
-
-------------------
-
-==================
-octal byte sequences keep independent source elements around a range
-==================
-/[\303\252-\303\251]/
-------------------
-(program
-  (item
-    pattern: (normal_pattern
-      (expr
-        (non_unary_expr
-          (ere
-            expression: (extended_reg_exp
-              (ere_branch
-                (ere_expression
-                  (one_char_or_coll_elem_ere
-                    (bracket_expression
-                      (matching_list
-                        (bracket_list
-                          (follow_list
-                            (expression_term
-                              (single_expression
-                                (end_range
-                                  (collating_element
-                                    (escape_sequence)))))
-                            (expression_term
-                              (range_expression
-                                (start_range
-                                  (end_range
-                                    (collating_element
-                                      (escape_sequence))))
-                                (end_range
-                                  (collating_element
-                                    (escape_sequence)))))
-                            (expression_term
-                              (single_expression
-                                (end_range
-                                  (collating_element
-                                    (escape_sequence)))))))))))))))))))
+0:0 - 1:0   program
+0:0 - 1:0     item_list
+0:0 - 0:3       item: item
+0:0 - 0:3         pattern: normal_pattern
+0:0 - 0:3           expr
+0:0 - 0:3             non_unary_expr
+0:0 - 0:3               ere
+0:0 - 0:1                 "/"
+0:1 - 0:2                 expression: extended_reg_exp
+0:1 - 0:2                   "|"
+0:2 - 0:3                 "/"
+0:3 - 1:0       terminator: terminator
+0:3 - 1:0         newline
+0:3 - 0:4           `\n`

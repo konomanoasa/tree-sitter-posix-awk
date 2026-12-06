@@ -1,3 +1,4 @@
+#include "tokens.h"
 #include "tree_sitter/alloc.h"
 #include "tree_sitter/parser.h"
 
@@ -5,96 +6,6 @@
 #include <string.h>
 
 #define ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
-
-enum TokenType {
-  ROOT = 0,
-  PRINT_ROOT = 1,
-  FOR_IN = 2,
-  PRINT_ARGUMENTS = 3,
-  BEGIN_CHILD = 4,
-  END_CHILD = 5,
-  RESUME = 6,
-  NEXT_ARGUMENT = 7,
-  SAVE_0 = 8,
-  SAVE_1 = 9,
-  SAVE_2 = 10,
-  SAVE_3 = 11,
-  RESTORE_0 = 12,
-  RESTORE_1 = 13,
-  RESTORE_2 = 14,
-  RESTORE_3 = 15,
-  CLASS_UNARY = 16,
-  CLASS_NON_UNARY = 17,
-  SELECT_ATOM = 18,
-  SELECT_NAME = 19,
-  SELECT_GROUP = 20,
-  SELECT_CALL = 21,
-  SELECT_SUBSCRIPT = 22,
-  SELECT_GET = 23,
-  SELECT_TARGET_GET = 24,
-  SELECT_FILE = 25,
-  SELECT_FIELD = 26,
-  SELECT_PREFIX = 27,
-  SELECT_POSTFIX = 28,
-  SELECT_BINARY = 29,
-  SELECT_CONCAT = 30,
-  SELECT_ASSIGNMENT = 31,
-  SELECT_CONDITIONAL = 32,
-  SELECT_BRANCHES = 33,
-  SELECT_PIPE = 34,
-  SELECT_MEMBERSHIP = 35,
-  SELECT_TUPLE = 36,
-  LOCAL_ROOT = 37,
-  LOCAL_PRINT_ROOT = 38,
-  GETLINE_WORD = 39,
-  FUNC_NAME_WORD = 40,
-  DIVISION_SLASH = 41,
-  ERE_OPENING_SLASH = 42,
-  INCR_OPERATOR = 43,
-  DECR_OPERATOR = 44,
-  PLUS_OPERATOR = 45,
-  MINUS_OPERATOR = 46,
-  FIELD_OPERATOR = 47,
-  NOT_OPERATOR = 48,
-  GETLINE_PIPE = 49,
-  ERE_COMPOUND_OPENING = 50,
-  ERE_ESCAPED_COMPOUND_OPENING = 51,
-  ERE_COMPOUND_SINGLE = 52,
-  ERE_COMPOUND_MULTI = 53,
-  ERE_DOT_CLOSING = 54,
-  ERE_EQUAL_CLOSING = 55,
-  ERE_COLON_CLOSING = 56,
-  ERE_BRACKET_LITERAL_OPEN = 57,
-  ERE_COMPOUND_CONTENT = 58,
-  ERE_CLOSING_HYPHEN = 59,
-  ERE_CLOSING = 60,
-  STRING_OPENING = 61,
-  STRING_CLOSING = 62,
-  STRING_ESCAPE = 63,
-  ERE_NAMED_ESCAPE = 64,
-  ERE_QUOTED_ESCAPE = 65,
-  ERE_OCTAL_ESCAPE = 66,
-  ERE_UNDEFINED_ESCAPE = 67,
-  ERE_ESCAPED_DELIMITER = 68,
-  COMMENT = 69,
-  CONTINUATION_BACKSLASH = 70,
-  CONTINUATION_NEWLINE = 71,
-  LITERAL_BREAK = 72,
-  STRAY_BACKSLASH = 73,
-  ERE_INTERVAL_OPENING = 74,
-  ERE_LITERAL_BRACE = 75,
-  ERROR_SENTINEL = 76,
-  NUMBER_BOUNDARY,
-  NUMBER_INTEGER,
-  NUMBER_POINT,
-  NUMBER_FRACTION,
-  NUMBER_MARKER,
-  NUMBER_SIGN,
-  NUMBER_EXPONENT,
-  NUMBER_SUFFIX,
-  DUPLICATION_COUNT,
-  TOKEN_TYPE_COUNT,
-};
 
 typedef enum {
   WORD_NONE,
@@ -178,7 +89,7 @@ typedef struct {
 #define SAVE_FIRST SAVE_0
 #define RESTORE_FIRST RESTORE_0
 enum { SAVED_DIGITS = RESTORE_FIRST - SAVE_FIRST };
-// BEGIN generated reserved words from grammar.js.
+// BEGIN generated reserved words.
 enum {
   MAX_RESERVED_WORD_LENGTH = 8,
 };
@@ -405,8 +316,7 @@ scan_getline_pipe(TSLexer *lexer, const bool *valid_symbols, bool recovering) {
     emit(lexer, GETLINE_PIPE);
 }
 
-// Undecodable input arrives as a negative lookahead. Every negative value other
-// than ERE_END is an element without a code point to compare.
+// Negative lookahead except ERE_END denotes an undecodable element.
 enum { ERE_END = INT32_MIN, ERE_NONCHARACTER = -2 };
 
 typedef struct {
@@ -1177,7 +1087,7 @@ static bool probe_print_arguments(InputProbe *input) {
   return arguments;
 }
 
-// BEGIN generated expression rules from grammar.js.
+// BEGIN generated expression rules.
 enum ExpressionPrecedence {
   EXPR_ASSIGNMENT = 2,
   EXPR_CONDITIONAL = 3,

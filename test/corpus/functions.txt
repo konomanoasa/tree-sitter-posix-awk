@@ -1,10 +1,10 @@
 ==================
-a function parameter comma accepts a raw newline
+A function parameter comma accepts a raw newline
 ==================
 function f(a,
     b) { return a }
 
-------------------
+---
 
 (program
   (item_list
@@ -29,7 +29,7 @@ function f(a,
       (newline))))
 
 ==================
-a function parameter list preserves comments and blank lines after commas
+A function parameter list preserves comments and blank lines after commas
 ==================
 function spaced (first, # first \
     # second
@@ -38,7 +38,7 @@ function spaced (first, # first \
 
     third) {}
 
-------------------
+---
 
 (program
   (item_list
@@ -63,46 +63,14 @@ function spaced (first, # first \
       (newline))))
 
 ==================
-a user function call accepts an empty argument list
-==================
-
-BEGIN {
-  f()
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (func_name)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a user function call accepts an argument
+A user function call accepts an argument
 ==================
 
 BEGIN {
   f(value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -132,14 +100,274 @@ BEGIN {
       (newline))))
 
 ==================
-a space before a user function parenthesis forms concatenation
+A built-in function accepts multiple arguments
+==================
+
+BEGIN {
+  atan2(1, 2)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (builtin_func_name)
+                    (expr_list
+                      (multiple_expr_list
+                        (expr
+                          (non_unary_expr
+                            (number
+                              (number_digits))))
+                        (expr
+                          (non_unary_expr
+                            (number
+                              (number_digits))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A function definition accepts a continuation inside its parameter list
+==================
+function continued(param,\
+other) {}
+---
+
+(program
+  (item
+    (function_keyword)
+    (func_name)
+    (param_list
+      (name)
+      (name))
+    (action)))
+
+==================
+A call argument accepts a continuation before the closing parenthesis
+==================
+
+BEGIN {
+  f(value\
+)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (func_name)
+                    (expr_list
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A continuation follows a parameter separator
+:cst
+==================
+function f(a,\
+b){}
+---
+
+0:0  - 1:4    program
+0:0  - 1:4      item
+0:0  - 0:8        function_keyword `function`
+0:9  - 0:10       name: func_name `f`
+0:10 - 0:11       "("
+0:11 - 1:1        parameters: param_list
+0:11 - 0:12         name `a`
+0:12 - 0:13         ","
+0:13 - 0:14         "\\"
+1:0  - 1:1          name `b`
+1:1  - 1:2        ")"
+1:2  - 1:4        body: action
+1:2  - 1:3          "{"
+1:3  - 1:4          "}"
+
+==================
+A user function call accepts an empty argument list
+==================
+
+BEGIN {
+  f()
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (func_name)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A built-in function accepts an empty argument list
+==================
+
+BEGIN {
+  length()
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (builtin_func_name)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A function definition accepts an adjacent empty parameter list
+==================
+function adjacent() {}
+
+---
+
+(program
+  (item_list
+    (item
+      (function_keyword)
+      (func_name)
+      (action))
+    (terminator
+      (newline))))
+
+==================
+A source update cannot move out of a function argument to its field
+:error
+==================
+{ $getline < f((x) in a -- x ++) }
+
+---
+
+==================
+A missing function parameter after a comma is rejected
+:error
+==================
+function malformed(first,) {}
+
+---
+
+==================
+A missing function parameter after a comma and newline is rejected
+:error
+==================
+function malformed(first,
+) {}
+
+---
+
+==================
+A raw newline before a function parameter comma is rejected
+:error
+==================
+function malformed(first
+,second) {}
+
+---
+
+==================
+A raw newline before the first function parameter is rejected
+:error
+==================
+function malformed(
+first) {}
+
+---
+
+==================
+A raw newline after the last function parameter is rejected
+:error
+==================
+function malformed(first
+) {}
+
+---
+
+==================
+A comment cannot replace a function parameter comma
+:error
+==================
+function malformed(first # comment \
+second) {}
+
+---
+
+==================
+A space before a user function parenthesis forms concatenation
 ==================
 
 BEGIN {
   f (value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -171,14 +399,83 @@ BEGIN {
       (newline))))
 
 ==================
-a built-in function accepts omitted parentheses
+Keyword stay separate across a continuation
+:cst
+==================
+fun\
+ction f() {}
+
+---
+
+0:0  - 2:0    program
+0:0  - 2:0      item_list
+0:0  - 1:12       item: item
+0:0  - 1:9          pattern: pattern
+0:0  - 1:9            normal_pattern
+0:0  - 1:9              expr
+0:0  - 1:9                non_unary_expr
+0:0  - 1:5                  left: non_unary_expr
+0:0  - 0:3                    left: non_unary_expr
+0:0  - 0:3                      lvalue
+0:0  - 0:3                        name `fun`
+0:3  - 0:4                    "\\"
+1:0  - 1:5                    right: non_unary_expr
+1:0  - 1:5                      lvalue
+1:0  - 1:5                        name `ction`
+1:6  - 1:9                  right: non_unary_expr
+1:6  - 1:7                    func_name `f`
+1:7  - 1:8                    "("
+1:8  - 1:9                    ")"
+1:10 - 1:12         action: action
+1:10 - 1:11           "{"
+1:11 - 1:12           "}"
+1:12 - 2:0        terminator: terminator
+1:12 - 2:0          newline
+1:12 - 1:13           `\n`
+
+==================
+A builtin excludes its following continuation
+:cst
+==================
+{length\
+(x)}
+
+---
+
+0:0 - 2:0   program
+0:0 - 2:0     item_list
+0:0 - 1:4       item: item
+0:0 - 1:4         action: action
+0:0 - 0:1           "{"
+0:1 - 1:3           body: unterminated_statement_list
+0:1 - 1:3             unterminated_statement
+0:1 - 1:3               statement: terminatable_statement
+0:1 - 1:3                 simple_statement
+0:1 - 1:3                   expr
+0:1 - 1:3                     non_unary_expr
+0:1 - 0:7                       builtin_func_name `length`
+0:7 - 0:8                       "\\"
+1:0 - 1:1                       "("
+1:1 - 1:2                       expr_list
+1:1 - 1:2                         expr
+1:1 - 1:2                           non_unary_expr
+1:1 - 1:2                             lvalue
+1:1 - 1:2                               name `x`
+1:2 - 1:3                       ")"
+1:3 - 1:4           "}"
+1:4 - 2:0       terminator: terminator
+1:4 - 2:0         newline
+1:4 - 1:5           `\n`
+
+==================
+A built-in function accepts omitted parentheses
 ==================
 
 BEGIN {
   length
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -203,46 +500,38 @@ BEGIN {
       (newline))))
 
 ==================
-a built-in function accepts an empty argument list
+Function remains reserved outside a definition
+:error
 ==================
+BEGIN { function }
 
-BEGIN {
-  length()
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (builtin_func_name)))))
-            (newline)))))
-    (terminator
-      (newline))))
+---
 
 ==================
-a built-in function accepts a space before its call parenthesis
+A builtin remains reserved as an assignment target
+:error
+==================
+BEGIN { length = 1 }
+
+---
+
+==================
+A missing parenthesized function header is rejected
+:error
+==================
+function malformed {}
+
+---
+
+==================
+A built-in function accepts a space before its call parenthesis
 ==================
 
 BEGIN {
   length (value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -272,14 +561,15 @@ BEGIN {
       (newline))))
 
 ==================
-a built-in function accepts multiple arguments
+A built-in call accepts a continuation before its opening parenthesis
 ==================
 
 BEGIN {
-  atan2(1, 2)
+  length\
+(value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -300,26 +590,124 @@ BEGIN {
                   (non_unary_expr
                     (builtin_func_name)
                     (expr_list
-                      (multiple_expr_list
-                        (expr
-                          (non_unary_expr
-                            (number (number_digits))))
-                        (expr
-                          (non_unary_expr
-                            (number (number_digits))))))))))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-every POSIX built-in function name remains reserved
+A bare builtin before a raw newline does not become a call
+:cst
+==================
+{ length \
+
+(1) }
+
+---
+
+0:0  - 3:0    program
+0:0  - 3:0      item_list
+0:0  - 2:5        item: item
+0:0  - 2:5          action: action
+0:0  - 0:1            "{"
+0:2  - 2:3            body: unterminated_statement_list
+0:2  - 2:0              terminated_statement
+0:2  - 0:8                statement: terminatable_statement
+0:2  - 0:8                  simple_statement
+0:2  - 0:8                    expr
+0:2  - 0:8                      non_unary_expr
+0:2  - 0:8                        builtin_func_name `length`
+0:9  - 0:10               "\\"
+1:0  - 2:0                terminator: newline
+1:0  - 1:1                  `\n`
+2:0  - 2:3              unterminated_statement
+2:0  - 2:3                statement: terminatable_statement
+2:0  - 2:3                  simple_statement
+2:0  - 2:3                    expr
+2:0  - 2:3                      non_unary_expr
+2:0  - 2:1                        "("
+2:1  - 2:2                        expr
+2:1  - 2:2                          non_unary_expr
+2:1  - 2:2                            number
+2:1  - 2:2                              integer: number_digits `1`
+2:2  - 2:3                        ")"
+2:4  - 2:5            "}"
+2:5  - 3:0        terminator: terminator
+2:5  - 3:0          newline
+2:5  - 2:6            `\n`
+
+==================
+A bare builtin before a comment does not become a call
+:cst
+==================
+{ length \
+# note
+(1) }
+
+---
+
+0:0  - 3:0    program
+0:0  - 3:0      item_list
+0:0  - 2:5        item: item
+0:0  - 2:5          action: action
+0:0  - 0:1            "{"
+0:2  - 2:3            body: unterminated_statement_list
+0:2  - 2:0              terminated_statement
+0:2  - 0:8                statement: terminatable_statement
+0:2  - 0:8                  simple_statement
+0:2  - 0:8                    expr
+0:2  - 0:8                      non_unary_expr
+0:2  - 0:8                        builtin_func_name `length`
+0:9  - 0:10               "\\"
+1:0  - 1:6                comment `# note`
+1:6  - 2:0                terminator: newline
+1:6  - 1:7                  `\n`
+2:0  - 2:3              unterminated_statement
+2:0  - 2:3                statement: terminatable_statement
+2:0  - 2:3                  simple_statement
+2:0  - 2:3                    expr
+2:0  - 2:3                      non_unary_expr
+2:0  - 2:1                        "("
+2:1  - 2:2                        expr
+2:1  - 2:2                          non_unary_expr
+2:1  - 2:2                            number
+2:1  - 2:2                              integer: number_digits `1`
+2:2  - 2:3                        ")"
+2:4  - 2:5            "}"
+2:5  - 3:0        terminator: terminator
+2:5  - 3:0          newline
+2:5  - 2:6            `\n`
+
+==================
+A non-newline backslash before a call opening is rejected
+:error
+==================
+BEGIN {
+  f\(value)
+  after
+}
+
+---
+
+==================
+A non-newline backslash before a builtin call opening is rejected
+:error
+==================
+{ length \(value) }
+---
+
+==================
+Every POSIX built-in function name remains reserved
 ==================
 
 BEGIN {
   f(atan2, close, cos, exp, fflush, gsub, index, int, length, log, match, rand, sin, split, sprintf, sqrt, srand, sub, substr, system, tolower, toupper)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -412,74 +800,7 @@ BEGIN {
       (newline))))
 
 ==================
-a function definition accepts an adjacent empty parameter list
-==================
-function adjacent() {}
-
-------------------
-
-(program
-  (item_list
-    (item
-      (function_keyword)
-      (func_name)
-      (action))
-    (terminator
-      (newline))))
-
-==================
-a function definition accepts spaces in its header and a newline before its body
-==================
-function spaced (first, second)
-{
-  return first
-}
-
-------------------
-
-(program
-  (item_list
-    (item
-      (function_keyword)
-      (name)
-      (param_list
-        (name)
-        (name))
-      (newline_opt
-        (newline))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (return_keyword)
-              (expr
-                (non_unary_expr
-                  (lvalue
-                    (name)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a function definition accepts a continuation inside its parameter list
-==================
-function continued(param,\
-other) {}
-------------------
-
-(program
-  (item
-    (function_keyword)
-    (func_name)
-    (param_list
-      (name)
-      (name))
-    (action)))
-
-==================
-a continuation separates a name from a parenthesized expression
+A continuation separates a name from a parenthesized expression
 ==================
 
 BEGIN {
@@ -487,7 +808,7 @@ BEGIN {
 (value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -519,49 +840,11 @@ BEGIN {
       (newline))))
 
 ==================
-a built-in call accepts a continuation before its opening parenthesis
-==================
-
-BEGIN {
-  length\
-(value)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (builtin_func_name)
-                    (expr_list
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-continuation after a bare builtin name preserves concatenation
+Continuation after a bare builtin name preserves concatenation
 ==================
 BEGIN { x = length \
 y }
-------------------
+---
 
 (program
   (item
@@ -586,49 +869,11 @@ y }
                           (name))))))))))))))
 
 ==================
-a call argument accepts a continuation before the closing parenthesis
-==================
-
-BEGIN {
-  f(value\
-)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (func_name)
-                    (expr_list
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a function definition accepts a name separated from its header by a continuation
+A function definition accepts a name separated from its header by a continuation
 ==================
 function call\
 (value) {}
-------------------
+---
 
 (program
   (item
@@ -639,11 +884,11 @@ function call\
     (action)))
 
 ==================
-a prefix update before a spaced call spelling applies to the name
+A prefix update before a spaced call spelling applies to the name
 :cst
 ==================
 { ++follow (x) }
-------------------
+---
 
 0:0  - 0:16   program
 0:0  - 0:16     item
@@ -669,14 +914,14 @@ a prefix update before a spaced call spelling applies to the name
 0:15 - 0:16         "}"
 
 ==================
-a builtin call crosses layout without changing its name range
+A builtin call crosses layout without changing its name range
 :cst
 ==================
 { length 	\
  \
 	(1) }
 
-------------------
+---
 
 0:0  - 3:0    program
 0:0  - 3:0      item_list
@@ -705,96 +950,13 @@ a builtin call crosses layout without changing its name range
 2:6  - 2:7            `\n`
 
 ==================
-a bare builtin before a raw newline does not become a call
-:cst
-==================
-{ length \
-
-(1) }
-
-------------------
-
-0:0  - 3:0    program
-0:0  - 3:0      item_list
-0:0  - 2:5        item: item
-0:0  - 2:5          action: action
-0:0  - 0:1            "{"
-0:2  - 2:3            body: unterminated_statement_list
-0:2  - 2:0              terminated_statement
-0:2  - 0:8                statement: terminatable_statement
-0:2  - 0:8                  simple_statement
-0:2  - 0:8                    expr
-0:2  - 0:8                      non_unary_expr
-0:2  - 0:8                        builtin_func_name `length`
-0:9  - 0:10               "\\"
-1:0  - 2:0                terminator: newline
-1:0  - 1:1                  `\n`
-2:0  - 2:3              unterminated_statement
-2:0  - 2:3                statement: terminatable_statement
-2:0  - 2:3                  simple_statement
-2:0  - 2:3                    expr
-2:0  - 2:3                      non_unary_expr
-2:0  - 2:1                        "("
-2:1  - 2:2                        expr
-2:1  - 2:2                          non_unary_expr
-2:1  - 2:2                            number
-2:1  - 2:2                              integer: number_digits `1`
-2:2  - 2:3                        ")"
-2:4  - 2:5            "}"
-2:5  - 3:0        terminator: terminator
-2:5  - 3:0          newline
-2:5  - 2:6            `\n`
-
-==================
-a bare builtin before a comment does not become a call
-:cst
-==================
-{ length \
-# note
-(1) }
-
-------------------
-
-0:0  - 3:0    program
-0:0  - 3:0      item_list
-0:0  - 2:5        item: item
-0:0  - 2:5          action: action
-0:0  - 0:1            "{"
-0:2  - 2:3            body: unterminated_statement_list
-0:2  - 2:0              terminated_statement
-0:2  - 0:8                statement: terminatable_statement
-0:2  - 0:8                  simple_statement
-0:2  - 0:8                    expr
-0:2  - 0:8                      non_unary_expr
-0:2  - 0:8                        builtin_func_name `length`
-0:9  - 0:10               "\\"
-1:0  - 1:6                comment `# note`
-1:6  - 2:0                terminator: newline
-1:6  - 1:7                  `\n`
-2:0  - 2:3              unterminated_statement
-2:0  - 2:3                statement: terminatable_statement
-2:0  - 2:3                  simple_statement
-2:0  - 2:3                    expr
-2:0  - 2:3                      non_unary_expr
-2:0  - 2:1                        "("
-2:1  - 2:2                        expr
-2:1  - 2:2                          non_unary_expr
-2:1  - 2:2                            number
-2:1  - 2:2                              integer: number_digits `1`
-2:2  - 2:3                        ")"
-2:4  - 2:5            "}"
-2:5  - 3:0        terminator: terminator
-2:5  - 3:0          newline
-2:5  - 2:6            `\n`
-
-==================
-function name stay separate across a continuation
+Function name stay separate across a continuation
 :cst
 ==================
 { fu\
 nc(value) }
 
-------------------
+---
 
 0:0  - 2:0    program
 0:0  - 2:0      item_list
@@ -826,13 +988,13 @@ nc(value) }
 1:11 - 1:12           `\n`
 
 ==================
-built-in name stay separate across a continuation
+Built-in name stay separate across a continuation
 :cst
 ==================
 { print len\
 gth(value) }
 
-------------------
+---
 
 0:0  - 2:0    program
 0:0  - 2:0      item_list
@@ -868,49 +1030,69 @@ gth(value) }
 1:12 - 1:13           `\n`
 
 ==================
-keyword stay separate across a continuation
+A continuation before the parenthesis makes a variable name
 :cst
 ==================
-fun\
-ction f() {}
+{foo\
+(x)}
 
-------------------
+---
 
-0:0  - 2:0    program
-0:0  - 2:0      item_list
-0:0  - 1:12       item: item
-0:0  - 1:9          pattern: pattern
-0:0  - 1:9            normal_pattern
-0:0  - 1:9              expr
-0:0  - 1:9                non_unary_expr
-0:0  - 1:5                  left: non_unary_expr
-0:0  - 0:3                    left: non_unary_expr
-0:0  - 0:3                      lvalue
-0:0  - 0:3                        name `fun`
-0:3  - 0:4                    "\\"
-1:0  - 1:5                    right: non_unary_expr
-1:0  - 1:5                      lvalue
-1:0  - 1:5                        name `ction`
-1:6  - 1:9                  right: non_unary_expr
-1:6  - 1:7                    func_name `f`
-1:7  - 1:8                    "("
-1:8  - 1:9                    ")"
-1:10 - 1:12         action: action
-1:10 - 1:11           "{"
-1:11 - 1:12           "}"
-1:12 - 2:0        terminator: terminator
-1:12 - 2:0          newline
-1:12 - 1:13           `\n`
+0:0 - 2:0   program
+0:0 - 2:0     item_list
+0:0 - 1:4       item: item
+0:0 - 1:4         action: action
+0:0 - 0:1           "{"
+0:1 - 1:3           body: unterminated_statement_list
+0:1 - 1:3             unterminated_statement
+0:1 - 1:3               statement: terminatable_statement
+0:1 - 1:3                 simple_statement
+0:1 - 1:3                   expr
+0:1 - 1:3                     non_unary_expr
+0:1 - 0:4                       left: non_unary_expr
+0:1 - 0:4                         lvalue
+0:1 - 0:4                           name `foo`
+0:4 - 0:5                       "\\"
+1:0 - 1:3                       right: non_unary_expr
+1:0 - 1:1                         "("
+1:1 - 1:2                         expr
+1:1 - 1:2                           non_unary_expr
+1:1 - 1:2                             lvalue
+1:1 - 1:2                               name `x`
+1:2 - 1:3                         ")"
+1:3 - 1:4           "}"
+1:4 - 2:0       terminator: terminator
+1:4 - 2:0         newline
+1:4 - 1:5           `\n`
 
 ==================
-a token-boundary continuation preserves repeated function-name gaps
+A continuation separates a definition name and parenthesis
+:cst
+==================
+function f\
+(){}
+---
+
+0:0  - 1:4    program
+0:0  - 1:4      item
+0:0  - 0:8        function_keyword `function`
+0:9  - 0:10       name: name `f`
+0:10 - 0:11       "\\"
+1:0  - 1:1        "("
+1:1  - 1:2        ")"
+1:2  - 1:4        body: action
+1:2  - 1:3          "{"
+1:3  - 1:4          "}"
+
+==================
+A token-boundary continuation preserves repeated function-name gaps
 :cst
 ==================
 { f\
 \
 (x) }
 
-------------------
+---
 
 0:0 - 3:0   program
 0:0 - 3:0     item_list
@@ -941,13 +1123,13 @@ a token-boundary continuation preserves repeated function-name gaps
 2:5 - 2:6           `\n`
 
 ==================
-a token-boundary continuation preserves spaced function-name gap
+A token-boundary continuation preserves spaced function-name gap
 :cst
 ==================
 { f \
 (x) }
 
-------------------
+---
 
 0:0 - 2:0   program
 0:0 - 2:0     item_list
@@ -977,46 +1159,12 @@ a token-boundary continuation preserves spaced function-name gap
 1:5 - 1:6           `\n`
 
 ==================
-a builtin excludes its following continuation
-:cst
-==================
-{length\
-(x)}
-
-------------------
-
-0:0 - 2:0   program
-0:0 - 2:0     item_list
-0:0 - 1:4       item: item
-0:0 - 1:4         action: action
-0:0 - 0:1           "{"
-0:1 - 1:3           body: unterminated_statement_list
-0:1 - 1:3             unterminated_statement
-0:1 - 1:3               statement: terminatable_statement
-0:1 - 1:3                 simple_statement
-0:1 - 1:3                   expr
-0:1 - 1:3                     non_unary_expr
-0:1 - 0:7                       builtin_func_name `length`
-0:7 - 0:8                       "\\"
-1:0 - 1:1                       "("
-1:1 - 1:2                       expr_list
-1:1 - 1:2                         expr
-1:1 - 1:2                           non_unary_expr
-1:1 - 1:2                             lvalue
-1:1 - 1:2                               name `x`
-1:2 - 1:3                       ")"
-1:3 - 1:4           "}"
-1:4 - 2:0       terminator: terminator
-1:4 - 2:0         newline
-1:4 - 1:5           `\n`
-
-==================
-a function name excludes its adjacent parenthesis
+A function name excludes its adjacent parenthesis
 :cst
 ==================
 {foo(x)}
 
-------------------
+---
 
 0:0 - 1:0   program
 0:0 - 1:0     item_list
@@ -1043,207 +1191,61 @@ a function name excludes its adjacent parenthesis
 0:8 - 0:9           `\n`
 
 ==================
-a continuation before the parenthesis makes a variable name
-:cst
-==================
-{foo\
-(x)}
-
-------------------
-
-0:0 - 2:0   program
-0:0 - 2:0     item_list
-0:0 - 1:4       item: item
-0:0 - 1:4         action: action
-0:0 - 0:1           "{"
-0:1 - 1:3           body: unterminated_statement_list
-0:1 - 1:3             unterminated_statement
-0:1 - 1:3               statement: terminatable_statement
-0:1 - 1:3                 simple_statement
-0:1 - 1:3                   expr
-0:1 - 1:3                     non_unary_expr
-0:1 - 0:4                       left: non_unary_expr
-0:1 - 0:4                         lvalue
-0:1 - 0:4                           name `foo`
-0:4 - 0:5                       "\\"
-1:0 - 1:3                       right: non_unary_expr
-1:0 - 1:1                         "("
-1:1 - 1:2                         expr
-1:1 - 1:2                           non_unary_expr
-1:1 - 1:2                             lvalue
-1:1 - 1:2                               name `x`
-1:2 - 1:3                         ")"
-1:3 - 1:4           "}"
-1:4 - 2:0       terminator: terminator
-1:4 - 2:0         newline
-1:4 - 1:5           `\n`
-
-==================
-a continuation separates a definition name and parenthesis
-:cst
-==================
-function f\
-(){}
-------------------
-
-0:0  - 1:4    program
-0:0  - 1:4      item
-0:0  - 0:8        function_keyword `function`
-0:9  - 0:10       name: name `f`
-0:10 - 0:11       "\\"
-1:0  - 1:1        "("
-1:1  - 1:2        ")"
-1:2  - 1:4        body: action
-1:2  - 1:3          "{"
-1:3  - 1:4          "}"
-
-==================
-a continuation follows a parameter separator
-:cst
-==================
-function f(a,\
-b){}
-------------------
-
-0:0  - 1:4    program
-0:0  - 1:4      item
-0:0  - 0:8        function_keyword `function`
-0:9  - 0:10       name: func_name `f`
-0:10 - 0:11       "("
-0:11 - 1:1        parameters: param_list
-0:11 - 0:12         name `a`
-0:12 - 0:13         ","
-0:13 - 0:14         "\\"
-1:0  - 1:1          name `b`
-1:1  - 1:2        ")"
-1:2  - 1:4        body: action
-1:2  - 1:3          "{"
-1:3  - 1:4          "}"
-
-==================
-a source update cannot move out of a function argument to its field
-:error
-==================
-{ $getline < f((x) in a -- x ++) }
-
-------------------
-
-==================
-a function definition cannot join two name tokens
+A function definition cannot join two name tokens
 :error
 ==================
 function l\
 iterals() {}
 
-------------------
+---
 
 ==================
-function remains reserved outside a definition
-:error
-==================
-BEGIN { function }
-
-------------------
-
-==================
-a builtin remains reserved as an assignment target
-:error
-==================
-BEGIN { length = 1 }
-
-------------------
-
-==================
-a function name cannot become the name operand of a prefix update
+A function name cannot become the name operand of a prefix update
 :error
 ==================
 { ++follow(x) }
-------------------
+---
 
 ==================
-a non-newline backslash before a call opening is rejected
-:error
+A function definition accepts spaces in its header and a newline before its body
 ==================
-BEGIN {
-  f\(value)
-  after
+function spaced (first, second)
+{
+  return first
 }
 
-------------------
+---
+
+(program
+  (item_list
+    (item
+      (function_keyword)
+      (name)
+      (param_list
+        (name)
+        (name))
+      (newline_opt
+        (newline))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (return_keyword)
+              (expr
+                (non_unary_expr
+                  (lvalue
+                    (name)))))
+            (newline)))))
+    (terminator
+      (newline))))
 
 ==================
-a non-newline backslash before a builtin call opening is rejected
-:error
-==================
-{ length \(value) }
-------------------
-
-==================
-a missing function body is rejected
+A missing function body is rejected
 :error
 ==================
 function f()
 END {}
 
-------------------
-
-==================
-a missing function parameter after a comma is rejected
-:error
-==================
-function malformed(first,) {}
-
-------------------
-
-==================
-a missing function parameter after a comma and newline is rejected
-:error
-==================
-function malformed(first,
-) {}
-
-------------------
-
-==================
-a raw newline before a function parameter comma is rejected
-:error
-==================
-function malformed(first
-,second) {}
-
-------------------
-
-==================
-a raw newline before the first function parameter is rejected
-:error
-==================
-function malformed(
-first) {}
-
-------------------
-
-==================
-a raw newline after the last function parameter is rejected
-:error
-==================
-function malformed(first
-) {}
-
-------------------
-
-==================
-a comment cannot replace a function parameter comma
-:error
-==================
-function malformed(first # comment \
-second) {}
-
-------------------
-
-==================
-a missing parenthesized function header is rejected
-:error
-==================
-function malformed {}
-
-------------------
+---

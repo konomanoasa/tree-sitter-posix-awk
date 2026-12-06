@@ -1,12 +1,12 @@
 ==================
-delete accepts an array name
+The delete keyword accepts an array name
 ==================
 
 BEGIN {
   delete whole
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -30,14 +30,14 @@ BEGIN {
       (newline))))
 
 ==================
-delete accepts a multiple-expression subscript
+The delete keyword accepts a multiple-expression subscript
 ==================
 
 BEGIN {
   delete indexed[first, second]
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -71,72 +71,14 @@ BEGIN {
       (newline))))
 
 ==================
-break forms a jump statement
-==================
-
-BEGIN {
-  break
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (break_keyword))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-continue forms a jump statement
-==================
-
-BEGIN {
-  continue
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (continue_keyword))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-next forms a jump statement
+The next keyword forms a jump statement
 ==================
 
 BEGIN {
   next
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -158,14 +100,14 @@ BEGIN {
       (newline))))
 
 ==================
-nextfile forms a jump statement
+The nextfile keyword forms a jump statement
 ==================
 
 BEGIN {
   nextfile
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -187,43 +129,14 @@ BEGIN {
       (newline))))
 
 ==================
-exit accepts an omitted expression
-==================
-
-BEGIN {
-  exit
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (exit_keyword))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-exit accepts an expression
+The exit keyword accepts an expression
 ==================
 
 BEGIN {
   exit status + 1
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -247,180 +160,20 @@ BEGIN {
                       (name)))
                   (expr
                     (non_unary_expr
-                      (number (number_digits)))))))
+                      (number
+                        (number_digits)))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-return accepts an omitted expression
-==================
-
-BEGIN {
-  return
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (return_keyword))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-return accepts an expression
-==================
-
-BEGIN {
-  return value
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (return_keyword)
-              (expr
-                (non_unary_expr
-                  (lvalue
-                    (name)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-statement lists preserve empty terminated unterminated and action forms
-==================
-
-BEGIN {
-  ;
-  by_semicolon;
-  by_newline
-  { nested } final }
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (unterminated_statement_list
-          (terminated_statement
-            (newline_opt
-              (newline)))
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))))))
-            (newline_opt
-              (newline)))
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))))))
-            (newline))
-          (terminated_statement
-            (action
-              (unterminated_statement_list
-                (unterminated_statement
-                  (terminatable_statement
-                    (simple_statement
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name))))))))))
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))))))))))
-    (terminator
-      (newline))))
-
-==================
-an expression accepts a continuation before its statement terminator
-==================
-
-BEGIN {
-  left\
-;
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))))))
-            (newline_opt
-              (newline))))))
-    (terminator
-      (newline))))
-
-==================
-continuation between terminated statements preserves their list
+Continuation between terminated statements preserves their list
 ==================
 BEGIN {
 ;\
 x
 }
-------------------
+---
 
 (program
   (item
@@ -442,7 +195,7 @@ x
           (newline))))))
 
 ==================
-named member fields belong to their public owners
+Named member fields belong to their public owners
 :cst
 ==================
 
@@ -455,7 +208,7 @@ BEGIN {
 }
 function plus(first) { return first }
 
-------------------
+---
 
 0:0  - 9:0    program
 0:0  - 9:0      item_list
@@ -618,8 +371,256 @@ function plus(first) { return first }
 8:37 - 8:38           `\n`
 
 ==================
-an unterminated action at EOF is rejected
+The exit keyword accepts an omitted expression
+==================
+
+BEGIN {
+  exit
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (exit_keyword))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Statement lists preserve empty terminated unterminated and action forms
+==================
+
+BEGIN {
+  ;
+  by_semicolon;
+  by_newline
+  { nested } final }
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (unterminated_statement_list
+          (terminated_statement
+            (newline_opt
+              (newline)))
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name))))))
+            (newline_opt
+              (newline)))
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name))))))
+            (newline))
+          (terminated_statement
+            (action
+              (unterminated_statement_list
+                (unterminated_statement
+                  (terminatable_statement
+                    (simple_statement
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name))))))))))
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name))))))))))
+    (terminator
+      (newline))))
+
+==================
+An unterminated action at EOF is rejected
 :error
 ==================
 BEGIN { print value
-------------------
+---
+
+==================
+The break keyword forms a jump statement
+==================
+
+BEGIN {
+  break
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (break_keyword))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The continue keyword forms a jump statement
+==================
+
+BEGIN {
+  continue
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (continue_keyword))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The return keyword accepts an expression
+==================
+
+BEGIN {
+  return value
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (return_keyword)
+              (expr
+                (non_unary_expr
+                  (lvalue
+                    (name)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The return keyword accepts an omitted expression
+==================
+
+BEGIN {
+  return
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (return_keyword))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An expression accepts a continuation before its statement terminator
+==================
+
+BEGIN {
+  left\
+;
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name))))))
+            (newline_opt
+              (newline))))))
+    (terminator
+      (newline))))

@@ -1,12 +1,12 @@
 ==================
-a scalar name forms an lvalue
+A scalar name forms an lvalue
 ==================
 
 BEGIN {
   scalar
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -32,14 +32,325 @@ BEGIN {
       (newline))))
 
 ==================
-an array subscript accepts one expression
+Logical negation binds more tightly than logical and
+==================
+
+BEGIN {
+  !p && q
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))
+                    (and)
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A match operand accepts a following continuation
+==================
+
+BEGIN {
+  left\
+~ right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A logical-or operand accepts a following continuation
+==================
+
+BEGIN {
+  left\
+|| right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (or)
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Plus operators stay separate across a continuation
+:cst
+==================
+{ print x +\
++ y }
+
+---
+
+0:0  - 2:0    program
+0:0  - 2:0      item_list
+0:0  - 1:5        item: item
+0:0  - 1:5          action: action
+0:0  - 0:1            "{"
+0:2  - 1:3            body: unterminated_statement_list
+0:2  - 1:3              unterminated_statement
+0:2  - 1:3                statement: terminatable_statement
+0:2  - 1:3                  simple_statement
+0:2  - 1:3                    print_statement
+0:2  - 1:3                      statement: simple_print_statement
+0:2  - 0:7                        print_keyword `print`
+0:8  - 1:3                        arguments: print_expr_list
+0:8  - 1:3                          print_expr
+0:8  - 1:3                            non_unary_print_expr
+0:8  - 0:9                              left: non_unary_print_expr
+0:8  - 0:9                                lvalue
+0:8  - 0:9                                  name `x`
+0:10 - 0:11                             "+"
+0:11 - 0:12                             "\\"
+1:0  - 1:3                              right: print_expr
+1:0  - 1:3                                unary_print_expr
+1:0  - 1:1                                  "+"
+1:2  - 1:3                                  operand: print_expr
+1:2  - 1:3                                    non_unary_print_expr
+1:2  - 1:3                                      lvalue
+1:2  - 1:3                                        name `y`
+1:4  - 1:5            "}"
+1:5  - 2:0        terminator: terminator
+1:5  - 2:0          newline
+1:5  - 1:6            `\n`
+
+==================
+Minus operators stay separate across a continuation
+:cst
+==================
+{ print x -\
+- y }
+
+---
+
+0:0  - 2:0    program
+0:0  - 2:0      item_list
+0:0  - 1:5        item: item
+0:0  - 1:5          action: action
+0:0  - 0:1            "{"
+0:2  - 1:3            body: unterminated_statement_list
+0:2  - 1:3              unterminated_statement
+0:2  - 1:3                statement: terminatable_statement
+0:2  - 1:3                  simple_statement
+0:2  - 1:3                    print_statement
+0:2  - 1:3                      statement: simple_print_statement
+0:2  - 0:7                        print_keyword `print`
+0:8  - 1:3                        arguments: print_expr_list
+0:8  - 1:3                          print_expr
+0:8  - 1:3                            non_unary_print_expr
+0:8  - 0:9                              left: non_unary_print_expr
+0:8  - 0:9                                lvalue
+0:8  - 0:9                                  name `x`
+0:10 - 0:11                             "-"
+0:11 - 0:12                             "\\"
+1:0  - 1:3                              right: print_expr
+1:0  - 1:3                                unary_print_expr
+1:0  - 1:1                                  "-"
+1:2  - 1:3                                  operand: print_expr
+1:2  - 1:3                                    non_unary_print_expr
+1:2  - 1:3                                      lvalue
+1:2  - 1:3                                        name `y`
+1:4  - 1:5            "}"
+1:5  - 2:0        terminator: terminator
+1:5  - 2:0          newline
+1:5  - 1:6            `\n`
+
+==================
+A complete name remains one leaf
+:cst
+==================
+foo
+
+---
+
+0:0 - 1:0   program
+0:0 - 1:0     item_list
+0:0 - 0:3       item: item
+0:0 - 0:3         pattern: normal_pattern
+0:0 - 0:3           expr
+0:0 - 0:3             non_unary_expr
+0:0 - 0:3               lvalue
+0:0 - 0:3                 name `foo`
+0:3 - 1:0       terminator: terminator
+0:3 - 1:0         newline
+0:3 - 0:4           `\n`
+
+==================
+A logical operator excludes its following continuation
+:cst
+==================
+a||\
+b
+
+---
+
+0:0 - 2:0   program
+0:0 - 2:0     item_list
+0:0 - 1:1       item: item
+0:0 - 1:1         pattern: normal_pattern
+0:0 - 1:1           expr
+0:0 - 1:1             non_unary_expr
+0:0 - 0:1               left: non_unary_expr
+0:0 - 0:1                 lvalue
+0:0 - 0:1                   name `a`
+0:1 - 0:3               operator: or `||`
+0:3 - 0:4               "\\"
+1:0 - 1:1               right: expr
+1:0 - 1:1                 non_unary_expr
+1:0 - 1:1                   lvalue
+1:0 - 1:1                     name `b`
+1:1 - 2:0       terminator: terminator
+1:1 - 2:0         newline
+1:1 - 1:2           `\n`
+
+==================
+Separated logical or characters cannot form one operator
+:error
+==================
+{ x |\
+| y }
+
+---
+
+==================
+Separated logical and characters cannot form one operator
+:error
+==================
+{ x &\
+& y }
+
+---
+
+==================
+Separated non-match characters cannot form one operator
+:error
+==================
+{ x !\
+~ y }
+
+---
+
+==================
+Separated less or equal characters cannot form one operator
+:error
+==================
+{ x <\
+= y }
+
+---
+
+==================
+Separated inequality characters cannot form one operator
+:error
+==================
+{ x !\
+= y }
+
+---
+
+==================
+END remains reserved in expression context
+:error
+==================
+BEGIN { value = (END) }
+
+---
+
+==================
+The print keyword remains reserved in expression context
+:error
+==================
+BEGIN { value = print }
+
+---
+
+==================
+An array subscript accepts one expression
 ==================
 
 BEGIN {
   array[1]
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -63,20 +374,21 @@ BEGIN {
                       (expr_list
                         (expr
                           (non_unary_expr
-                            (number (number_digits))))))))))
+                            (number
+                              (number_digits))))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-an array subscript accepts multiple expressions
+An array subscript accepts multiple expressions
 ==================
 
 BEGIN {
   array[1, offset, 3]
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -101,20 +413,22 @@ BEGIN {
                         (multiple_expr_list
                           (expr
                             (non_unary_expr
-                              (number (number_digits))))
+                              (number
+                                (number_digits))))
                           (expr
                             (non_unary_expr
                               (lvalue
                                 (name))))
                           (expr
                             (non_unary_expr
-                              (number (number_digits)))))))))))
+                              (number
+                                (number_digits)))))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-a newline after a comma stays inside an array subscript
+A newline after a comma stays inside an array subscript
 ==================
 
 BEGIN {
@@ -122,7 +436,7 @@ BEGIN {
         second]
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -160,123 +474,14 @@ BEGIN {
       (newline))))
 
 ==================
-a field reference accepts a parenthesized expression
-==================
-
-BEGIN {
-  $(offset + 1)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (expr
-                        (non_unary_expr
-                          (expr
-                            (non_unary_expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name)))
-                              (expr
-                                (non_unary_expr
-                                  (number (number_digits)))))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a field reference applies to a builtin call
-==================
-
-BEGIN {
-  $length(name) = $substr(name, 1)
-  $rand()++
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (expr
-                        (non_unary_expr
-                          (builtin_func_name)
-                          (expr_list
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name))))))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (expr
-                            (non_unary_expr
-                              (builtin_func_name)
-                              (expr_list
-                                (multiple_expr_list
-                                  (expr
-                                    (non_unary_expr
-                                      (lvalue
-                                        (name))))
-                                  (expr
-                                    (non_unary_expr
-                                      (number (number_digits)))))))))))))))
-            (newline))
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (expr
-                        (non_unary_expr
-                          (builtin_func_name))))
-                    (incr)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-multiple expressions form a membership key
+Multiple expressions form a membership key
 ==================
 
 BEGIN {
   (first, second) in table
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -311,357 +516,7 @@ BEGIN {
       (newline))))
 
 ==================
-multiplication binds more tightly than addition
-==================
-
-BEGIN {
-  a * b + c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (non_unary_expr
-                        (lvalue
-                          (name)))
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-multiplication division and remainder share precedence above addition
-==================
-
-BEGIN {
-  a + b * c / d % e
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (non_unary_expr
-                              (lvalue
-                                (name)))
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name)))))
-                          (expr
-                            (non_unary_expr
-                              (lvalue
-                                (name)))))
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-exponentiation binds more tightly than unary minus
-==================
-
-BEGIN {
-  -d ^ e + f
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (unary_expr
-                    (unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (expr
-                            (non_unary_expr
-                              (lvalue
-                                (name)))))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-unary plus binds more tightly than multiplication
-==================
-
-BEGIN {
-  +a * b
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (unary_expr
-                    (unary_expr
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-exponentiation associates to the right
-==================
-
-BEGIN {
-  g ^ h ^ i
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-subtraction associates to the left
-==================
-
-BEGIN {
-  j - k - l
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (non_unary_expr
-                        (lvalue
-                          (name)))
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-addition binds more tightly than concatenation
-==================
-
-BEGIN {
-  m n + o
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (non_unary_expr
-                      (non_unary_expr
-                        (lvalue
-                          (name)))
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-logical negation binds more tightly than logical and
-==================
-
-BEGIN {
-  !p && q
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))
-                    (and)
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-comparison match membership and logical operators precede the conditional operator
+Comparison match membership and logical operators precede the conditional operator
 ==================
 
 BEGIN {
@@ -670,7 +525,7 @@ BEGIN {
     t ? u : v
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -734,14 +589,1532 @@ BEGIN {
       (newline))))
 
 ==================
-assignment associates to the right
+Membership associates to the left
+==================
+
+BEGIN {
+  a in first in second
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (non_unary_expr
+                        (lvalue
+                          (name)))
+                      (in_keyword)
+                      (name))
+                    (in_keyword)
+                    (name)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is a match operand
+==================
+
+BEGIN {
+  (a in b) ~ c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is a comparison operand
+==================
+
+BEGIN {
+  (a in b) < c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is a concatenation operand
+==================
+
+BEGIN {
+  (a in b) c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (in_keyword)
+                          (name))))
+                    (non_unary_expr
+                      (lvalue
+                        (name)))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is an addition operand
+==================
+
+BEGIN {
+  (a in b) + c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is a multiplication operand
+==================
+
+BEGIN {
+  (a in b) * d ^ e
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized membership result is an exponentiation operand
+==================
+
+BEGIN {
+  (-a in b) ^ c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (unary_expr
+                          (unary_expr
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name)))))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized multiple-expression membership result is a match operand
+==================
+
+BEGIN {
+  ((a, b) in c) ~ d
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (expr
+                        (non_unary_expr
+                          (multiple_expr_list
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name))))
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name)))))
+                          (in_keyword)
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A membership key accepts a following continuation
+==================
+
+BEGIN {
+  element \
+in table
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (in_keyword)
+                    (name)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An array name accepts a continuation before its subscript
+==================
+
+BEGIN {
+  array\
+[position]
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name)
+                      (expr_list
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An array subscript accepts a continuation before its closing bracket
+==================
+
+BEGIN {
+  array[position\
+]
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name)
+                      (expr_list
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Tuple membership fields exclude their surrounding parentheses
+:cst
+==================
+{ (x, y) in values }
+---
+
+0:0  - 0:20   program
+0:0  - 0:20     item
+0:0  - 0:20       action: action
+0:0  - 0:1          "{"
+0:2  - 0:18         body: unterminated_statement_list
+0:2  - 0:18           unterminated_statement
+0:2  - 0:18             statement: terminatable_statement
+0:2  - 0:18               simple_statement
+0:2  - 0:18                 expr
+0:2  - 0:18                   non_unary_expr
+0:2  - 0:3                      "("
+0:3  - 0:7                      left: multiple_expr_list
+0:3  - 0:4                        expr
+0:3  - 0:4                          non_unary_expr
+0:3  - 0:4                            lvalue
+0:3  - 0:4                              name `x`
+0:4  - 0:5                        ","
+0:6  - 0:7                        expr
+0:6  - 0:7                          non_unary_expr
+0:6  - 0:7                            lvalue
+0:6  - 0:7                              name `y`
+0:7  - 0:8                      ")"
+0:9  - 0:11                     operator: in_keyword `in`
+0:12 - 0:18                     right: name `values`
+0:19 - 0:20         "}"
+
+==================
+An unterminated subscript at EOF is rejected
+:error
+==================
+BEGIN { print array[index
+---
+
+==================
+Unparenthesized membership before exponentiation is rejected
+:error
+==================
+BEGIN { a in b ^ c }
+
+---
+
+==================
+Unparenthesized membership before multiplication is rejected
+:error
+==================
+BEGIN { a in b * c }
+
+---
+
+==================
+Unparenthesized membership before division is rejected
+:error
+==================
+BEGIN { a in b / c }
+
+---
+
+==================
+Unparenthesized membership before modulus is rejected
+:error
+==================
+BEGIN { a in b % c }
+
+---
+
+==================
+Unparenthesized membership before addition is rejected
+:error
+==================
+BEGIN { a in b + c }
+
+---
+
+==================
+Unparenthesized membership before subtraction is rejected
+:error
+==================
+BEGIN { a in b - c }
+
+---
+
+==================
+Unparenthesized membership before concatenation is rejected
+:error
+==================
+BEGIN { a in b c }
+
+---
+
+==================
+Unparenthesized membership before less than is rejected
+:error
+==================
+BEGIN { a in b < c }
+
+---
+
+==================
+Unparenthesized membership before less than or equal is rejected
+:error
+==================
+BEGIN { a in b <= c }
+
+---
+
+==================
+Unparenthesized membership before inequality is rejected
+:error
+==================
+BEGIN { a in b != c }
+
+---
+
+==================
+Unparenthesized membership before equality is rejected
+:error
+==================
+BEGIN { a in b == c }
+
+---
+
+==================
+Unparenthesized membership before greater than is rejected
+:error
+==================
+BEGIN { a in b > c }
+
+---
+
+==================
+Unparenthesized membership before greater than or equal is rejected
+:error
+==================
+BEGIN { a in b >= c }
+
+---
+
+==================
+Unparenthesized membership before ERE match is rejected
+:error
+==================
+BEGIN { a in b ~ c }
+
+---
+
+==================
+Unparenthesized membership before ERE non-match is rejected
+:error
+==================
+BEGIN { a in b !~ c }
+
+---
+
+==================
+Unparenthesized membership before unary exponentiation is rejected
+:error
+==================
+BEGIN { -a in b ^ c }
+
+---
+
+==================
+Unparenthesized membership before multiple-index ERE match is rejected
+:error
+==================
+BEGIN { (a, c) in b ~ d }
+
+---
+
+==================
+Unparenthesized membership before print addition is rejected
+:error
+==================
+BEGIN { print a in b + c }
+
+---
+
+==================
+Unparenthesized membership before unary print exponentiation is rejected
+:error
+==================
+BEGIN { print -a in b ^ c }
+
+---
+
+==================
+Unparenthesized membership before multiple-index print ERE match is rejected
+:error
+==================
+BEGIN { print (a, c) in b ~ d }
+
+---
+
+==================
+Unparenthesized membership before continued addition is rejected
+:error
+==================
+BEGIN { a in b \
++ c }
+
+---
+
+==================
+Reject a + (1,2) in array
+:error
+==================
+{ a + (1,2) in array }
+
+---
+
+==================
+A field reference accepts a parenthesized expression
+==================
+
+BEGIN {
+  $(offset + 1)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (expr
+                        (non_unary_expr
+                          (expr
+                            (non_unary_expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name)))
+                              (expr
+                                (non_unary_expr
+                                  (number
+                                    (number_digits)))))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized expression accepts a continuation before its closing parenthesis
+==================
+
+BEGIN {
+  (value\
+)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An unterminated parenthesized expression at EOF is rejected
+:error
+==================
+BEGIN { print (value
+---
+
+==================
+A field reference applies to a builtin call
+==================
+
+BEGIN {
+  $length(name) = $substr(name, 1)
+  $rand()++
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (expr
+                        (non_unary_expr
+                          (builtin_func_name)
+                          (expr_list
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name))))))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (expr
+                            (non_unary_expr
+                              (builtin_func_name)
+                              (expr_list
+                                (multiple_expr_list
+                                  (expr
+                                    (non_unary_expr
+                                      (lvalue
+                                        (name))))
+                                  (expr
+                                    (non_unary_expr
+                                      (number
+                                        (number_digits)))))))))))))))
+            (newline))
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (expr
+                        (non_unary_expr
+                          (builtin_func_name))))
+                    (incr)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Multiplication binds more tightly than addition
+==================
+
+BEGIN {
+  a * b + c
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (non_unary_expr
+                        (lvalue
+                          (name)))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Multiplication division and remainder share precedence above addition
+==================
+
+BEGIN {
+  a + b * c / d % e
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (non_unary_expr
+                              (lvalue
+                                (name)))
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name)))))
+                          (expr
+                            (non_unary_expr
+                              (lvalue
+                                (name)))))
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Subtraction associates to the left
+==================
+
+BEGIN {
+  j - k - l
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (non_unary_expr
+                        (lvalue
+                          (name)))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A slash between operands forms division
+==================
+
+# slash
+BEGIN {
+  x / 2
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline)
+      (comment)
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (number
+                          (number_digits))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An addition operand accepts a following continuation
+==================
+
+BEGIN {
+  left\
++ right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A multiplication operand accepts a following continuation
+==================
+
+BEGIN {
+  left\
+* right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A token-boundary continuation preserves division and operand
+:cst
+==================
+{ print x /\
+y }
+
+---
+
+0:0  - 2:0    program
+0:0  - 2:0      item_list
+0:0  - 1:3        item: item
+0:0  - 1:3          action: action
+0:0  - 0:1            "{"
+0:2  - 1:1            body: unterminated_statement_list
+0:2  - 1:1              unterminated_statement
+0:2  - 1:1                statement: terminatable_statement
+0:2  - 1:1                  simple_statement
+0:2  - 1:1                    print_statement
+0:2  - 1:1                      statement: simple_print_statement
+0:2  - 0:7                        print_keyword `print`
+0:8  - 1:1                        arguments: print_expr_list
+0:8  - 1:1                          print_expr
+0:8  - 1:1                            non_unary_print_expr
+0:8  - 0:9                              left: non_unary_print_expr
+0:8  - 0:9                                lvalue
+0:8  - 0:9                                  name `x`
+0:10 - 0:11                             "/"
+0:11 - 0:12                             "\\"
+1:0  - 1:1                              right: print_expr
+1:0  - 1:1                                non_unary_print_expr
+1:0  - 1:1                                  lvalue
+1:0  - 1:1                                    name `y`
+1:2  - 1:3            "}"
+1:3  - 2:0        terminator: terminator
+1:3  - 2:0          newline
+1:3  - 1:4            `\n`
+
+==================
+Division without a final operand is rejected
+:error
+==================
+BEGIN { print x /a/ }
+
+---
+
+==================
+Exponentiation binds more tightly than unary minus
+==================
+
+BEGIN {
+  -d ^ e + f
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (unary_expr
+                    (unary_expr
+                      (expr
+                        (non_unary_expr
+                          (non_unary_expr
+                            (lvalue
+                              (name)))
+                          (expr
+                            (non_unary_expr
+                              (lvalue
+                                (name)))))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Exponentiation associates to the right
+==================
+
+BEGIN {
+  g ^ h ^ i
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Prefix and postfix updates bind more tightly than exponentiation
+==================
+
+BEGIN {
+  ++left ^ right-- ^ -$field
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (incr)
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (non_unary_expr
+                          (lvalue
+                            (name))
+                          (decr))
+                        (expr
+                          (unary_expr
+                            (expr
+                              (non_unary_expr
+                                (lvalue
+                                  (expr
+                                    (non_unary_expr
+                                      (lvalue
+                                        (name)))))))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An exponentiation operand accepts a following continuation
+==================
+
+BEGIN {
+  left\
+^ right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A postfix update stays in the exponent of a unary field operand
+==================
+
+$-x^y++
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (normal_pattern
+        (expr
+          (non_unary_expr
+            (lvalue
+              (expr
+                (unary_expr
+                  (expr
+                    (non_unary_expr
+                      (non_unary_expr
+                        (lvalue
+                          (name)))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name))
+                          (incr))))))))))))
+    (terminator
+      (newline))))
+
+==================
+A field cannot absorb a postfix update on an exponent operand
+:error
+==================
+BEGIN { $-x^2++ }
+
+---
+
+==================
+Unary plus binds more tightly than multiplication
+==================
+
+BEGIN {
+  +a * b
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (unary_expr
+                    (unary_expr
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Keyword prefixes remain whole identifiers
+:cst
+==================
+{ BEGINNING = END_value + printable + info + if_while }
+---
+
+0:0  - 0:55   program
+0:0  - 0:55     item
+0:0  - 0:55       action: action
+0:0  - 0:1          "{"
+0:2  - 0:53         body: unterminated_statement_list
+0:2  - 0:53           unterminated_statement
+0:2  - 0:53             statement: terminatable_statement
+0:2  - 0:53               simple_statement
+0:2  - 0:53                 expr
+0:2  - 0:53                   non_unary_expr
+0:2  - 0:11                     left: lvalue
+0:2  - 0:11                       name `BEGINNING`
+0:12 - 0:13                     "="
+0:14 - 0:53                     right: expr
+0:14 - 0:53                       non_unary_expr
+0:14 - 0:42                         left: non_unary_expr
+0:14 - 0:35                           left: non_unary_expr
+0:14 - 0:23                             left: non_unary_expr
+0:14 - 0:23                               lvalue
+0:14 - 0:23                                 name `END_value`
+0:24 - 0:25                             "+"
+0:26 - 0:35                             right: expr
+0:26 - 0:35                               non_unary_expr
+0:26 - 0:35                                 lvalue
+0:26 - 0:35                                   name `printable`
+0:36 - 0:37                           "+"
+0:38 - 0:42                           right: expr
+0:38 - 0:42                             non_unary_expr
+0:38 - 0:42                               lvalue
+0:38 - 0:42                                 name `info`
+0:43 - 0:44                         "+"
+0:45 - 0:53                         right: expr
+0:45 - 0:53                           non_unary_expr
+0:45 - 0:53                             lvalue
+0:45 - 0:53                               name `if_while`
+0:54 - 0:55         "}"
+
+==================
+Nested fields cannot bypass postfix operand precedence
+:error
+==================
+BEGIN { $$-x^2++ }
+
+---
+
+==================
+A print field argument preserves postfix operand precedence
+:error
+==================
+BEGIN { print $-x^2++ }
+
+---
+
+==================
+A printf field argument preserves postfix operand precedence
+:error
+==================
+BEGIN { printf $++x++ }
+
+---
+
+==================
+A continuation before a postfix token cannot bypass field operand precedence
+:error
+==================
+BEGIN { $-x^2\
+++ }
+
+---
+
+==================
+Addition binds more tightly than concatenation
+==================
+
+BEGIN {
+  m n + o
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (non_unary_expr
+                      (lvalue
+                        (name)))
+                    (non_unary_expr
+                      (non_unary_expr
+                        (lvalue
+                          (name)))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Assignment associates to the right
 ==================
 
 BEGIN {
   x = y = z
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -775,14 +2148,56 @@ BEGIN {
       (newline))))
 
 ==================
-membership associates to the left
+A slash before equals forms compound assignment
+==================
+
+# slash
+BEGIN {
+  x /= 2
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline)
+      (comment)
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (expr
+                  (non_unary_expr
+                    (lvalue
+                      (name))
+                    (div_assign)
+                    (expr
+                      (non_unary_expr
+                        (number
+                          (number_digits))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+An assignment target accepts a following continuation
 ==================
 
 BEGIN {
-  a in first in second
+  target\
+= value
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -801,27 +2216,213 @@ BEGIN {
               (simple_statement
                 (expr
                   (non_unary_expr
-                    (non_unary_expr
+                    (lvalue
+                      (name))
+                    (expr
                       (non_unary_expr
                         (lvalue
-                          (name)))
-                      (in_keyword)
-                      (name))
-                    (in_keyword)
-                    (name)))))
+                          (name))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-the conditional operator associates to the right
+A unary field assignment supplies a parenthesized pipe
+:cst
+==================
+{($+a=b) | getline}
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:19       item: item
+0:0  - 0:19         action: action
+0:0  - 0:1            "{"
+0:1  - 0:18           body: unterminated_statement_list
+0:1  - 0:18             unterminated_statement
+0:1  - 0:18               statement: terminatable_statement
+0:1  - 0:18                 simple_statement
+0:1  - 0:18                   expr
+0:1  - 0:18                     non_unary_expr
+0:1  - 0:18                       non_unary_input_function
+0:1  - 0:8                          source: non_unary_expr
+0:1  - 0:2                            "("
+0:2  - 0:7                            expr
+0:2  - 0:7                              non_unary_expr
+0:2  - 0:5                                left: lvalue
+0:2  - 0:3                                  "$"
+0:3  - 0:5                                  operand: expr
+0:3  - 0:5                                    unary_expr
+0:3  - 0:4                                      "+"
+0:4  - 0:5                                      operand: expr
+0:4  - 0:5                                        non_unary_expr
+0:4  - 0:5                                          lvalue
+0:4  - 0:5                                            name `a`
+0:5  - 0:6                                "="
+0:6  - 0:7                                right: expr
+0:6  - 0:7                                  non_unary_expr
+0:6  - 0:7                                    lvalue
+0:6  - 0:7                                      name `b`
+0:7  - 0:8                            ")"
+0:9  - 0:10                         "|"
+0:11 - 0:18                         get: simple_get
+0:11 - 0:18                           getline_keyword `getline`
+0:18 - 0:19           "}"
+0:19 - 1:0        terminator: terminator
+0:19 - 1:0          newline
+0:19 - 0:20           `\n`
+
+==================
+A parenthesized pipe supplies a unary field assignment
+:cst
+==================
+{$+a=(b | getline)}
+
+---
+
+0:0  - 1:0    program
+0:0  - 1:0      item_list
+0:0  - 0:19       item: item
+0:0  - 0:19         action: action
+0:0  - 0:1            "{"
+0:1  - 0:18           body: unterminated_statement_list
+0:1  - 0:18             unterminated_statement
+0:1  - 0:18               statement: terminatable_statement
+0:1  - 0:18                 simple_statement
+0:1  - 0:18                   expr
+0:1  - 0:18                     non_unary_expr
+0:1  - 0:4                        left: lvalue
+0:1  - 0:2                          "$"
+0:2  - 0:4                          operand: expr
+0:2  - 0:4                            unary_expr
+0:2  - 0:3                              "+"
+0:3  - 0:4                              operand: expr
+0:3  - 0:4                                non_unary_expr
+0:3  - 0:4                                  lvalue
+0:3  - 0:4                                    name `a`
+0:4  - 0:5                        "="
+0:5  - 0:18                       right: expr
+0:5  - 0:18                         non_unary_expr
+0:5  - 0:6                            "("
+0:6  - 0:17                           expr
+0:6  - 0:17                             non_unary_expr
+0:6  - 0:17                               non_unary_input_function
+0:6  - 0:7                                  source: non_unary_expr
+0:6  - 0:7                                    lvalue
+0:6  - 0:7                                      name `b`
+0:8  - 0:9                                  "|"
+0:10 - 0:17                                 get: simple_get
+0:10 - 0:17                                   getline_keyword `getline`
+0:17 - 0:18                           ")"
+0:18 - 0:19           "}"
+0:19 - 1:0        terminator: terminator
+0:19 - 1:0          newline
+0:19 - 0:20           `\n`
+
+==================
+Separated division assignment characters cannot form one operator
+:error
+==================
+{ x /\
+= y }
+
+---
+
+==================
+Separated addition assignment characters cannot form one operator
+:error
+==================
+{ x +\
+= y }
+
+---
+
+==================
+Separated subtraction assignment characters cannot form one operator
+:error
+==================
+{ x -\
+= y }
+
+---
+
+==================
+Separated multiplication assignment characters cannot form one operator
+:error
+==================
+{ x *\
+= y }
+
+---
+
+==================
+Separated modulus assignment characters cannot form one operator
+:error
+==================
+{ x %\
+= y }
+
+---
+
+==================
+Separated power assignment characters cannot form one operator
+:error
+==================
+{ x ^\
+= y }
+
+---
+
+==================
+Division assignment to an invalid lvalue is rejected
+:error
+==================
+BEGIN { (a) /= b }
+
+---
+
+==================
+A unary operator outside a field cannot form an assignment target
+:error
+==================
+BEGIN { +$a = b }
+
+---
+
+==================
+A postfix field update cannot form an assignment target
+:error
+==================
+BEGIN { $a++ = b }
+
+---
+
+==================
+Exponentiation outside a field cannot form an assignment target
+:error
+==================
+BEGIN { $a^b = c }
+
+---
+
+==================
+An unparenthesized assignment in a conditional alternative is rejected
+:error
+==================
+BEGIN { x = a ? b : c = d }
+
+---
+
+==================
+The conditional operator associates to the right
 ==================
 
 BEGIN {
   a ? b : c ? d : e
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -865,14 +2466,15 @@ BEGIN {
       (newline))))
 
 ==================
-prefix and postfix updates bind more tightly than exponentiation
+A conditional operand accepts a following continuation
 ==================
 
 BEGIN {
-  ++left ^ right-- ^ -$field
+  condition\
+? yes : no
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -892,37 +2494,29 @@ BEGIN {
                 (expr
                   (non_unary_expr
                     (non_unary_expr
-                      (incr)
                       (lvalue
                         (name)))
                     (expr
                       (non_unary_expr
-                        (non_unary_expr
-                          (lvalue
-                            (name))
-                          (decr))
-                        (expr
-                          (unary_expr
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (expr
-                                    (non_unary_expr
-                                      (lvalue
-                                        (name)))))))))))))))
+                        (lvalue
+                          (name))))
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-a postfix update applies to a field reference
+A postfix update applies to a field reference
 ==================
 
 BEGIN {
   $value++
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -952,14 +2546,14 @@ BEGIN {
       (newline))))
 
 ==================
-a prefix increment applies to a field reference
+A prefix increment applies to a field reference
 ==================
 
 BEGIN {
   ++$value
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -989,14 +2583,14 @@ BEGIN {
       (newline))))
 
 ==================
-a postfix decrement applies to a scalar
+A postfix decrement applies to a scalar
 ==================
 
 BEGIN {
   other--
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1023,14 +2617,14 @@ BEGIN {
       (newline))))
 
 ==================
-a prefix decrement applies to a field reference
+A prefix decrement applies to a field reference
 ==================
 
 BEGIN {
   --$other
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1060,714 +2654,7 @@ BEGIN {
       (newline))))
 
 ==================
-a parenthesized membership result is a match operand
-==================
-
-BEGIN {
-  (a in b) ~ c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized membership result is a comparison operand
-==================
-
-BEGIN {
-  (a in b) < c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized membership result is a concatenation operand
-==================
-
-BEGIN {
-  (a in b) c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (in_keyword)
-                          (name))))
-                    (non_unary_expr
-                      (lvalue
-                        (name)))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized membership result is an addition operand
-==================
-
-BEGIN {
-  (a in b) + c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized membership result is a multiplication operand
-==================
-
-BEGIN {
-  (a in b) * d ^ e
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (non_unary_expr
-                            (lvalue
-                              (name)))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized membership result is an exponentiation operand
-==================
-
-BEGIN {
-  (-a in b) ^ c
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (unary_expr
-                          (unary_expr
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name)))))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized multiple-expression membership result is a match operand
-==================
-
-BEGIN {
-  ((a, b) in c) ~ d
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (expr
-                        (non_unary_expr
-                          (multiple_expr_list
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name))))
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name)))))
-                          (in_keyword)
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a slash before equals forms compound assignment
-==================
-
-# slash
-BEGIN {
-  x /= 2
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline)
-      (comment)
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))
-                    (div_assign)
-                    (expr
-                      (non_unary_expr
-                        (number (number_digits))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a slash between operands forms division
-==================
-
-# slash
-BEGIN {
-  x / 2
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline)
-      (comment)
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (number (number_digits))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-an addition operand accepts a following continuation
-==================
-
-BEGIN {
-  left\
-+ right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a multiplication operand accepts a following continuation
-==================
-
-BEGIN {
-  left\
-* right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-an exponentiation operand accepts a following continuation
-==================
-
-BEGIN {
-  left\
-^ right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a match operand accepts a following continuation
-==================
-
-BEGIN {
-  left\
-~ right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a membership key accepts a following continuation
-==================
-
-BEGIN {
-  element \
-in table
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (in_keyword)
-                    (name)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a logical-or operand accepts a following continuation
-==================
-
-BEGIN {
-  left\
-|| right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (or)
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a conditional operand accepts a following continuation
-==================
-
-BEGIN {
-  condition\
-? yes : no
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (non_unary_expr
-                      (lvalue
-                        (name)))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-an assignment target accepts a following continuation
-==================
-
-BEGIN {
-  target\
-= value
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name))
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-an update target accepts a following continuation
+An update target accepts a following continuation
 ==================
 
 BEGIN {
@@ -1775,7 +2662,7 @@ BEGIN {
 ++
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1802,126 +2689,12 @@ BEGIN {
       (newline))))
 
 ==================
-an array name accepts a continuation before its subscript
-==================
-
-BEGIN {
-  array\
-[position]
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name)
-                      (expr_list
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-an array subscript accepts a continuation before its closing bracket
-==================
-
-BEGIN {
-  array[position\
-]
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (lvalue
-                      (name)
-                      (expr_list
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized expression accepts a continuation before its closing parenthesis
-==================
-
-BEGIN {
-  (value\
-)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (expr
-                  (non_unary_expr
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a postfix update stays inside a unary field operand
+A postfix update stays inside a unary field operand
 ==================
 
 $-x++
 
-------------------
+---
 
 (program
   (item_list
@@ -1943,44 +2716,12 @@ $-x++
       (newline))))
 
 ==================
-a postfix update stays in the exponent of a unary field operand
-==================
-
-$-x^y++
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (normal_pattern
-        (expr
-          (non_unary_expr
-            (lvalue
-              (expr
-                (unary_expr
-                  (expr
-                    (non_unary_expr
-                      (non_unary_expr
-                        (lvalue
-                          (name)))
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name))
-                          (incr))))))))))))
-    (terminator
-      (newline))))
-
-==================
-parentheses close a unary operand before a nested field postfix update
+Parentheses close a unary operand before a nested field postfix update
 ==================
 
 $$(-x^2)++
 
-------------------
+---
 
 (program
   (item_list
@@ -2005,820 +2746,87 @@ $$(-x^2)++
                                     (name)))
                                 (expr
                                   (non_unary_expr
-                                    (number (number_digits))))))))))))))
+                                    (number
+                                      (number_digits))))))))))))))
             (incr)))))
     (terminator
       (newline))))
 
 ==================
-keyword prefixes remain whole identifiers
-:cst
-==================
-{ BEGINNING = END_value + printable + info + if_while }
-------------------
-
-0:0  - 0:55   program
-0:0  - 0:55     item
-0:0  - 0:55       action: action
-0:0  - 0:1          "{"
-0:2  - 0:53         body: unterminated_statement_list
-0:2  - 0:53           unterminated_statement
-0:2  - 0:53             statement: terminatable_statement
-0:2  - 0:53               simple_statement
-0:2  - 0:53                 expr
-0:2  - 0:53                   non_unary_expr
-0:2  - 0:11                     left: lvalue
-0:2  - 0:11                       name `BEGINNING`
-0:12 - 0:13                     "="
-0:14 - 0:53                     right: expr
-0:14 - 0:53                       non_unary_expr
-0:14 - 0:42                         left: non_unary_expr
-0:14 - 0:35                           left: non_unary_expr
-0:14 - 0:23                             left: non_unary_expr
-0:14 - 0:23                               lvalue
-0:14 - 0:23                                 name `END_value`
-0:24 - 0:25                             "+"
-0:26 - 0:35                             right: expr
-0:26 - 0:35                               non_unary_expr
-0:26 - 0:35                                 lvalue
-0:26 - 0:35                                   name `printable`
-0:36 - 0:37                           "+"
-0:38 - 0:42                           right: expr
-0:38 - 0:42                             non_unary_expr
-0:38 - 0:42                               lvalue
-0:38 - 0:42                                 name `info`
-0:43 - 0:44                         "+"
-0:45 - 0:53                         right: expr
-0:45 - 0:53                           non_unary_expr
-0:45 - 0:53                             lvalue
-0:45 - 0:53                               name `if_while`
-0:54 - 0:55         "}"
-
-==================
-plus operators stay separate across a continuation
-:cst
-==================
-{ print x +\
-+ y }
-
-------------------
-
-0:0  - 2:0    program
-0:0  - 2:0      item_list
-0:0  - 1:5        item: item
-0:0  - 1:5          action: action
-0:0  - 0:1            "{"
-0:2  - 1:3            body: unterminated_statement_list
-0:2  - 1:3              unterminated_statement
-0:2  - 1:3                statement: terminatable_statement
-0:2  - 1:3                  simple_statement
-0:2  - 1:3                    print_statement
-0:2  - 1:3                      statement: simple_print_statement
-0:2  - 0:7                        print_keyword `print`
-0:8  - 1:3                        arguments: print_expr_list
-0:8  - 1:3                          print_expr
-0:8  - 1:3                            non_unary_print_expr
-0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                lvalue
-0:8  - 0:9                                  name `x`
-0:10 - 0:11                             "+"
-0:11 - 0:12                             "\\"
-1:0  - 1:3                              right: print_expr
-1:0  - 1:3                                unary_print_expr
-1:0  - 1:1                                  "+"
-1:2  - 1:3                                  operand: print_expr
-1:2  - 1:3                                    non_unary_print_expr
-1:2  - 1:3                                      lvalue
-1:2  - 1:3                                        name `y`
-1:4  - 1:5            "}"
-1:5  - 2:0        terminator: terminator
-1:5  - 2:0          newline
-1:5  - 1:6            `\n`
-
-==================
-minus operators stay separate across a continuation
-:cst
-==================
-{ print x -\
-- y }
-
-------------------
-
-0:0  - 2:0    program
-0:0  - 2:0      item_list
-0:0  - 1:5        item: item
-0:0  - 1:5          action: action
-0:0  - 0:1            "{"
-0:2  - 1:3            body: unterminated_statement_list
-0:2  - 1:3              unterminated_statement
-0:2  - 1:3                statement: terminatable_statement
-0:2  - 1:3                  simple_statement
-0:2  - 1:3                    print_statement
-0:2  - 1:3                      statement: simple_print_statement
-0:2  - 0:7                        print_keyword `print`
-0:8  - 1:3                        arguments: print_expr_list
-0:8  - 1:3                          print_expr
-0:8  - 1:3                            non_unary_print_expr
-0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                lvalue
-0:8  - 0:9                                  name `x`
-0:10 - 0:11                             "-"
-0:11 - 0:12                             "\\"
-1:0  - 1:3                              right: print_expr
-1:0  - 1:3                                unary_print_expr
-1:0  - 1:1                                  "-"
-1:2  - 1:3                                  operand: print_expr
-1:2  - 1:3                                    non_unary_print_expr
-1:2  - 1:3                                      lvalue
-1:2  - 1:3                                        name `y`
-1:4  - 1:5            "}"
-1:5  - 2:0        terminator: terminator
-1:5  - 2:0          newline
-1:5  - 1:6            `\n`
-
-==================
-a token-boundary continuation preserves division and operand
-:cst
-==================
-{ print x /\
-y }
-
-------------------
-
-0:0  - 2:0    program
-0:0  - 2:0      item_list
-0:0  - 1:3        item: item
-0:0  - 1:3          action: action
-0:0  - 0:1            "{"
-0:2  - 1:1            body: unterminated_statement_list
-0:2  - 1:1              unterminated_statement
-0:2  - 1:1                statement: terminatable_statement
-0:2  - 1:1                  simple_statement
-0:2  - 1:1                    print_statement
-0:2  - 1:1                      statement: simple_print_statement
-0:2  - 0:7                        print_keyword `print`
-0:8  - 1:1                        arguments: print_expr_list
-0:8  - 1:1                          print_expr
-0:8  - 1:1                            non_unary_print_expr
-0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                lvalue
-0:8  - 0:9                                  name `x`
-0:10 - 0:11                             "/"
-0:11 - 0:12                             "\\"
-1:0  - 1:1                              right: print_expr
-1:0  - 1:1                                non_unary_print_expr
-1:0  - 1:1                                  lvalue
-1:0  - 1:1                                    name `y`
-1:2  - 1:3            "}"
-1:3  - 2:0        terminator: terminator
-1:3  - 2:0          newline
-1:3  - 1:4            `\n`
-
-==================
-tuple membership fields exclude their surrounding parentheses
-:cst
-==================
-{ (x, y) in values }
-------------------
-
-0:0  - 0:20   program
-0:0  - 0:20     item
-0:0  - 0:20       action: action
-0:0  - 0:1          "{"
-0:2  - 0:18         body: unterminated_statement_list
-0:2  - 0:18           unterminated_statement
-0:2  - 0:18             statement: terminatable_statement
-0:2  - 0:18               simple_statement
-0:2  - 0:18                 expr
-0:2  - 0:18                   non_unary_expr
-0:2  - 0:3                      "("
-0:3  - 0:7                      left: multiple_expr_list
-0:3  - 0:4                        expr
-0:3  - 0:4                          non_unary_expr
-0:3  - 0:4                            lvalue
-0:3  - 0:4                              name `x`
-0:4  - 0:5                        ","
-0:6  - 0:7                        expr
-0:6  - 0:7                          non_unary_expr
-0:6  - 0:7                            lvalue
-0:6  - 0:7                              name `y`
-0:7  - 0:8                      ")"
-0:9  - 0:11                     operator: in_keyword `in`
-0:12 - 0:18                     right: name `values`
-0:19 - 0:20         "}"
-
-==================
-a complete name remains one leaf
-:cst
-==================
-foo
-
-------------------
-
-0:0 - 1:0   program
-0:0 - 1:0     item_list
-0:0 - 0:3       item: item
-0:0 - 0:3         pattern: normal_pattern
-0:0 - 0:3           expr
-0:0 - 0:3             non_unary_expr
-0:0 - 0:3               lvalue
-0:0 - 0:3                 name `foo`
-0:3 - 1:0       terminator: terminator
-0:3 - 1:0         newline
-0:3 - 0:4           `\n`
-
-==================
-a logical operator excludes its following continuation
-:cst
-==================
-a||\
-b
-
-------------------
-
-0:0 - 2:0   program
-0:0 - 2:0     item_list
-0:0 - 1:1       item: item
-0:0 - 1:1         pattern: normal_pattern
-0:0 - 1:1           expr
-0:0 - 1:1             non_unary_expr
-0:0 - 0:1               left: non_unary_expr
-0:0 - 0:1                 lvalue
-0:0 - 0:1                   name `a`
-0:1 - 0:3               operator: or `||`
-0:3 - 0:4               "\\"
-1:0 - 1:1               right: expr
-1:0 - 1:1                 non_unary_expr
-1:0 - 1:1                   lvalue
-1:0 - 1:1                     name `b`
-1:1 - 2:0       terminator: terminator
-1:1 - 2:0         newline
-1:1 - 1:2           `\n`
-
-==================
-a unary field assignment supplies a parenthesized pipe
-:cst
-==================
-{($+a=b) | getline}
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:19       item: item
-0:0  - 0:19         action: action
-0:0  - 0:1            "{"
-0:1  - 0:18           body: unterminated_statement_list
-0:1  - 0:18             unterminated_statement
-0:1  - 0:18               statement: terminatable_statement
-0:1  - 0:18                 simple_statement
-0:1  - 0:18                   expr
-0:1  - 0:18                     non_unary_expr
-0:1  - 0:18                       non_unary_input_function
-0:1  - 0:8                          source: non_unary_expr
-0:1  - 0:2                            "("
-0:2  - 0:7                            expr
-0:2  - 0:7                              non_unary_expr
-0:2  - 0:5                                left: lvalue
-0:2  - 0:3                                  "$"
-0:3  - 0:5                                  operand: expr
-0:3  - 0:5                                    unary_expr
-0:3  - 0:4                                      "+"
-0:4  - 0:5                                      operand: expr
-0:4  - 0:5                                        non_unary_expr
-0:4  - 0:5                                          lvalue
-0:4  - 0:5                                            name `a`
-0:5  - 0:6                                "="
-0:6  - 0:7                                right: expr
-0:6  - 0:7                                  non_unary_expr
-0:6  - 0:7                                    lvalue
-0:6  - 0:7                                      name `b`
-0:7  - 0:8                            ")"
-0:9  - 0:10                         "|"
-0:11 - 0:18                         get: simple_get
-0:11 - 0:18                           getline_keyword `getline`
-0:18 - 0:19           "}"
-0:19 - 1:0        terminator: terminator
-0:19 - 1:0          newline
-0:19 - 0:20           `\n`
-
-==================
-a parenthesized pipe supplies a unary field assignment
-:cst
-==================
-{$+a=(b | getline)}
-
-------------------
-
-0:0  - 1:0    program
-0:0  - 1:0      item_list
-0:0  - 0:19       item: item
-0:0  - 0:19         action: action
-0:0  - 0:1            "{"
-0:1  - 0:18           body: unterminated_statement_list
-0:1  - 0:18             unterminated_statement
-0:1  - 0:18               statement: terminatable_statement
-0:1  - 0:18                 simple_statement
-0:1  - 0:18                   expr
-0:1  - 0:18                     non_unary_expr
-0:1  - 0:4                        left: lvalue
-0:1  - 0:2                          "$"
-0:2  - 0:4                          operand: expr
-0:2  - 0:4                            unary_expr
-0:2  - 0:3                              "+"
-0:3  - 0:4                              operand: expr
-0:3  - 0:4                                non_unary_expr
-0:3  - 0:4                                  lvalue
-0:3  - 0:4                                    name `a`
-0:4  - 0:5                        "="
-0:5  - 0:18                       right: expr
-0:5  - 0:18                         non_unary_expr
-0:5  - 0:6                            "("
-0:6  - 0:17                           expr
-0:6  - 0:17                             non_unary_expr
-0:6  - 0:17                               non_unary_input_function
-0:6  - 0:7                                  source: non_unary_expr
-0:6  - 0:7                                    lvalue
-0:6  - 0:7                                      name `b`
-0:8  - 0:9                                  "|"
-0:10 - 0:17                                 get: simple_get
-0:10 - 0:17                                   getline_keyword `getline`
-0:17 - 0:18                           ")"
-0:18 - 0:19           "}"
-0:19 - 1:0        terminator: terminator
-0:19 - 1:0          newline
-0:19 - 0:20           `\n`
-
-==================
-separated division assignment characters cannot form one operator
-:error
-==================
-{ x /\
-= y }
-
-------------------
-
-==================
-separated addition assignment characters cannot form one operator
-:error
-==================
-{ x +\
-= y }
-
-------------------
-
-==================
-separated subtraction assignment characters cannot form one operator
-:error
-==================
-{ x -\
-= y }
-
-------------------
-
-==================
-separated multiplication assignment characters cannot form one operator
-:error
-==================
-{ x *\
-= y }
-
-------------------
-
-==================
-separated modulus assignment characters cannot form one operator
-:error
-==================
-{ x %\
-= y }
-
-------------------
-
-==================
-separated power assignment characters cannot form one operator
-:error
-==================
-{ x ^\
-= y }
-
-------------------
-
-==================
-separated logical or characters cannot form one operator
-:error
-==================
-{ x |\
-| y }
-
-------------------
-
-==================
-separated logical and characters cannot form one operator
-:error
-==================
-{ x &\
-& y }
-
-------------------
-
-==================
-separated non-match characters cannot form one operator
-:error
-==================
-{ x !\
-~ y }
-
-------------------
-
-==================
-separated less or equal characters cannot form one operator
-:error
-==================
-{ x <\
-= y }
-
-------------------
-
-==================
-separated inequality characters cannot form one operator
-:error
-==================
-{ x !\
-= y }
-
-------------------
-
-==================
-separated equality characters do not form a comparison
-:error
-==================
-BEGIN { print (x =\
-= y) }
-
-------------------
-
-==================
-separated greater-than and equals do not form a comparison
-:error
-==================
-BEGIN { print (x >\
-= y) }
-
-------------------
-
-==================
-division without a final operand is rejected
-:error
-==================
-BEGIN { print x /a/ }
-
-------------------
-
-==================
-division assignment to an invalid lvalue is rejected
-:error
-==================
-BEGIN { (a) /= b }
-
-------------------
-
-==================
-a unary operator outside a field cannot form an assignment target
-:error
-==================
-BEGIN { +$a = b }
-
-------------------
-
-==================
-a postfix field update cannot form an assignment target
-:error
-==================
-BEGIN { $a++ = b }
-
-------------------
-
-==================
-exponentiation outside a field cannot form an assignment target
-:error
-==================
-BEGIN { $a^b = c }
-
-------------------
-
-==================
-a second postfix update after a continuation still requires an lvalue
+A second postfix update after a continuation still requires an lvalue
 :error
 ==================
 BEGIN { print $a++\
 -- }
 
-------------------
+---
 
 ==================
-a field cannot absorb a postfix update on a unary numeric operand
+A field cannot absorb a postfix update on a unary numeric operand
 :error
 ==================
 BEGIN { $-1++ }
 
-------------------
+---
 
 ==================
-a field cannot absorb a postfix update on an exponent operand
-:error
-==================
-BEGIN { $-x^2++ }
-
-------------------
-
-==================
-a field cannot absorb a postfix update after a prefix update
+A field cannot absorb a postfix update after a prefix update
 :error
 ==================
 BEGIN { $++x++ }
 
-------------------
+---
 
 ==================
-a field cannot absorb a second postfix update through unary negation
+A field cannot absorb a second postfix update through unary negation
 :error
 ==================
 BEGIN { $!x++-- }
 
-------------------
+---
 
 ==================
-nested fields cannot bypass postfix operand precedence
-:error
-==================
-BEGIN { $$-x^2++ }
-
-------------------
-
-==================
-a print field argument preserves postfix operand precedence
-:error
-==================
-BEGIN { print $-x^2++ }
-
-------------------
-
-==================
-a printf field argument preserves postfix operand precedence
-:error
-==================
-BEGIN { printf $++x++ }
-
-------------------
-
-==================
-a continuation before a postfix token cannot bypass field operand precedence
-:error
-==================
-BEGIN { $-x^2\
-++ }
-
-------------------
-
-==================
-END remains reserved in expression context
-:error
-==================
-BEGIN { value = (END) }
-
-------------------
-
-==================
-print remains reserved in expression context
-:error
-==================
-BEGIN { value = print }
-
-------------------
-
-==================
-increment before a number is not split into unary signs
+Increment before a number is not split into unary signs
 :error
 ==================
 { ++1 }
-------------------
+---
 
 ==================
-decrement before a number is not split into unary signs
+Decrement before a number is not split into unary signs
 :error
 ==================
 { --1 }
-------------------
+---
 
 ==================
-increment before a parenthesized expression is not split into unary signs
+Increment before a parenthesized expression is not split into unary signs
 :error
 ==================
 { ++(x) }
-------------------
+---
 
 ==================
-decrement before a parenthesized expression is not split into unary signs
+Decrement before a parenthesized expression is not split into unary signs
 :error
 ==================
 { --(x) }
-------------------
+---
 
 ==================
-an unparenthesized assignment in a conditional alternative is rejected
+Separated equality characters do not form a comparison
 :error
 ==================
-BEGIN { x = a ? b : c = d }
+BEGIN { print (x =\
+= y) }
 
-------------------
+---
 
 ==================
-an unterminated parenthesized expression at EOF is rejected
+Separated greater-than and equals do not form a comparison
 :error
 ==================
-BEGIN { print (value
-------------------
+BEGIN { print (x >\
+= y) }
 
-==================
-an unterminated subscript at EOF is rejected
-:error
-==================
-BEGIN { print array[index
-------------------
-
-==================
-unparenthesized membership before exponentiation is rejected
-:error
-==================
-BEGIN { a in b ^ c }
-
-------------------
-
-==================
-unparenthesized membership before multiplication is rejected
-:error
-==================
-BEGIN { a in b * c }
-
-------------------
-
-==================
-unparenthesized membership before division is rejected
-:error
-==================
-BEGIN { a in b / c }
-
-------------------
-
-==================
-unparenthesized membership before modulus is rejected
-:error
-==================
-BEGIN { a in b % c }
-
-------------------
-
-==================
-unparenthesized membership before addition is rejected
-:error
-==================
-BEGIN { a in b + c }
-
-------------------
-
-==================
-unparenthesized membership before subtraction is rejected
-:error
-==================
-BEGIN { a in b - c }
-
-------------------
-
-==================
-unparenthesized membership before concatenation is rejected
-:error
-==================
-BEGIN { a in b c }
-
-------------------
-
-==================
-unparenthesized membership before less than is rejected
-:error
-==================
-BEGIN { a in b < c }
-
-------------------
-
-==================
-unparenthesized membership before less than or equal is rejected
-:error
-==================
-BEGIN { a in b <= c }
-
-------------------
-
-==================
-unparenthesized membership before inequality is rejected
-:error
-==================
-BEGIN { a in b != c }
-
-------------------
-
-==================
-unparenthesized membership before equality is rejected
-:error
-==================
-BEGIN { a in b == c }
-
-------------------
-
-==================
-unparenthesized membership before greater than is rejected
-:error
-==================
-BEGIN { a in b > c }
-
-------------------
-
-==================
-unparenthesized membership before greater than or equal is rejected
-:error
-==================
-BEGIN { a in b >= c }
-
-------------------
-
-==================
-unparenthesized membership before ERE match is rejected
-:error
-==================
-BEGIN { a in b ~ c }
-
-------------------
-
-==================
-unparenthesized membership before ERE non-match is rejected
-:error
-==================
-BEGIN { a in b !~ c }
-
-------------------
-
-==================
-unparenthesized membership before unary exponentiation is rejected
-:error
-==================
-BEGIN { -a in b ^ c }
-
-------------------
-
-==================
-unparenthesized membership before multiple-index ERE match is rejected
-:error
-==================
-BEGIN { (a, c) in b ~ d }
-
-------------------
-
-==================
-unparenthesized membership before print addition is rejected
-:error
-==================
-BEGIN { print a in b + c }
-
-------------------
-
-==================
-unparenthesized membership before unary print exponentiation is rejected
-:error
-==================
-BEGIN { print -a in b ^ c }
-
-------------------
-
-==================
-unparenthesized membership before multiple-index print ERE match is rejected
-:error
-==================
-BEGIN { print (a, c) in b ~ d }
-
-------------------
-
-==================
-unparenthesized membership before continued addition is rejected
-:error
-==================
-BEGIN { a in b \
-+ c }
-
-------------------
-
-==================
-reject a + (1,2) in array
-:error
-==================
-{ a + (1,2) in array }
-
-------------------
+---

@@ -1,44 +1,12 @@
 ==================
-print accepts an empty argument list
-==================
-
-BEGIN {
-  print
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-print accepts a single expression
+The print keyword accepts a single expression
 ==================
 
 BEGIN {
   print value
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -68,14 +36,14 @@ BEGIN {
       (newline))))
 
 ==================
-print accepts a parenthesized expression
+The print keyword accepts a parenthesized expression
 ==================
 
 BEGIN {
   print (value)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -107,14 +75,14 @@ BEGIN {
       (newline))))
 
 ==================
-print accepts a parenthesized argument list
+The print keyword accepts a parenthesized argument list
 ==================
 
 BEGIN {
   print (first, second)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -148,124 +116,7 @@ BEGIN {
       (newline))))
 
 ==================
-printf accepts a single expression
-==================
-
-BEGIN {
-  printf format
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (printf_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-printf accepts a parenthesized expression
-==================
-
-BEGIN {
-  printf (format)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (printf_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (expr
-                            (non_unary_expr
-                              (lvalue
-                                (name)))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-printf accepts a parenthesized argument list
-==================
-
-BEGIN {
-  printf (format, value)
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (printf_keyword)
-                    (multiple_expr_list
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name))))
-                      (expr
-                        (non_unary_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-print expressions preserve operator precedence before an argument separator
+The print expressions preserve operator precedence before an argument separator
 ==================
 
 BEGIN {
@@ -275,7 +126,7 @@ BEGIN {
     j
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -370,14 +221,14 @@ BEGIN {
       (newline))))
 
 ==================
-parenthesized comparisons and logical negation form print arguments
+Parenthesized comparisons and logical negation form print arguments
 ==================
 
 BEGIN {
   print (a > b), (c <= d), !e
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -432,14 +283,14 @@ BEGIN {
       (newline))))
 
 ==================
-print expressions accept parenthesized membership results
+The print expressions accept parenthesized membership results
 ==================
 
 BEGIN {
   print (a in b) ~ c, (-a in b) ^ c
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -495,7 +346,594 @@ BEGIN {
       (newline))))
 
 ==================
-print and printf accept a parenthesized list as a membership operand
+The print keyword accepts append redirection after its argument
+==================
+
+BEGIN {
+  print value >> archive
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name))))))
+                  (output_redirection
+                    (append)
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The print keyword accepts a pipe after its argument
+==================
+
+BEGIN {
+  print value | command
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized greater-than comparison remains a print argument
+==================
+
+BEGIN {
+  print (left > right)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (expr
+                            (non_unary_expr
+                              (non_unary_expr
+                                (lvalue
+                                  (name)))
+                              (expr
+                                (non_unary_expr
+                                  (lvalue
+                                    (name)))))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Logical or remains inside a print argument
+==================
+
+BEGIN {
+  print left || right
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (non_unary_print_expr
+                            (lvalue
+                              (name)))
+                          (or)
+                          (print_expr
+                            (non_unary_print_expr
+                              (lvalue
+                                (name)))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A print field argument keeps the following output redirection
+==================
+
+BEGIN {
+  print $1 > file
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (expr
+                              (non_unary_expr
+                                (number
+                                  (number_digits)))))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Multiple print field arguments keep the following append redirection
+==================
+
+BEGIN {
+  print $1, $2 >> archive
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (expr
+                              (non_unary_expr
+                                (number
+                                  (number_digits)))))))
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (expr
+                              (non_unary_expr
+                                (number
+                                  (number_digits)))))))))
+                  (output_redirection
+                    (append)
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A print argument accepts a continuation before the separating comma
+==================
+
+BEGIN {
+  print first\
+, second
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name))))
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+Newlines and continuations after commas stay inside a print argument list
+==================
+
+BEGIN {
+  print first,
+    second,\
+    third
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name))))
+                      (newline_opt
+                        (newline))
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name))))
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+A comma in a grouped print comment does not create an argument list
+:cst
+==================
+{ print (x && # ,
+ y) }
+---
+
+0:0  - 1:5    program
+0:0  - 1:5      item
+0:0  - 1:5        action: action
+0:0  - 0:1          "{"
+0:2  - 1:3          body: unterminated_statement_list
+0:2  - 1:3            unterminated_statement
+0:2  - 1:3              statement: terminatable_statement
+0:2  - 1:3                simple_statement
+0:2  - 1:3                  print_statement
+0:2  - 1:3                    statement: simple_print_statement
+0:2  - 0:7                      print_keyword `print`
+0:8  - 1:3                      arguments: print_expr_list
+0:8  - 1:3                        print_expr
+0:8  - 1:3                          non_unary_print_expr
+0:8  - 0:9                            "("
+0:9  - 1:2                            expr
+0:9  - 1:2                              non_unary_expr
+0:9  - 0:10                               left: non_unary_expr
+0:9  - 0:10                                 lvalue
+0:9  - 0:10                                   name `x`
+0:11 - 0:13                               operator: and `&&`
+0:14 - 0:17                               comment `# ,`
+0:17 - 1:0                                newline_opt
+0:17 - 1:0                                  newline
+0:17 - 0:18                                   `\n`
+1:1  - 1:2                                right: expr
+1:1  - 1:2                                  non_unary_expr
+1:1  - 1:2                                    lvalue
+1:1  - 1:2                                      name `y`
+1:2  - 1:3                            ")"
+1:4  - 1:5          "}"
+
+==================
+The print keyword accepts an empty argument list
+==================
+
+BEGIN {
+  print
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The print keyword accepts redirection with an empty argument list
+==================
+
+BEGIN {
+  print > file
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The printf keyword accepts a single expression
+==================
+
+BEGIN {
+  printf format
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (printf_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The printf keyword accepts a parenthesized expression
+==================
+
+BEGIN {
+  printf (format)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (printf_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (expr
+                            (non_unary_expr
+                              (lvalue
+                                (name)))))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The printf keyword accepts a parenthesized argument list
+==================
+
+BEGIN {
+  printf (format, value)
+}
+
+---
+
+(program
+  (item_list
+    (newline_opt
+      (newline))
+    (item
+      (pattern
+        (special_pattern
+          (begin_keyword)))
+      (action
+        (newline_opt
+          (newline))
+        (terminated_statement_list
+          (terminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (printf_keyword)
+                    (multiple_expr_list
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name))))
+                      (expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))))))))
+            (newline)))))
+    (terminator
+      (newline))))
+
+==================
+The print and printf accept a parenthesized list as a membership operand
 ==================
 
 BEGIN {
@@ -503,7 +941,7 @@ BEGIN {
   printf (a, b) in c, d
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -567,136 +1005,14 @@ BEGIN {
       (newline))))
 
 ==================
-print accepts redirection with an empty argument list
-==================
-
-BEGIN {
-  print > file
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-print accepts append redirection after its argument
-==================
-
-BEGIN {
-  print value >> archive
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name))))))
-                  (output_redirection
-                    (append)
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-print accepts a pipe after its argument
-==================
-
-BEGIN {
-  print value | command
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-printf accepts redirection after its argument
+The printf keyword accepts redirection after its argument
 ==================
 
 BEGIN {
   printf format > file
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -731,14 +1047,14 @@ BEGIN {
       (newline))))
 
 ==================
-a parenthesized greater-than comparison remains a print argument
+A printf field argument keeps the following output redirection
 ==================
 
 BEGIN {
-  print (left > right)
+  printf "%s", $field > target
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -757,75 +1073,37 @@ BEGIN {
               (simple_statement
                 (print_statement
                   (simple_print_statement
-                    (print_keyword)
+                    (printf_keyword)
                     (print_expr_list
                       (print_expr
                         (non_unary_print_expr
-                          (expr
-                            (non_unary_expr
+                          (string
+                            (string_content))))
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (expr
                               (non_unary_expr
                                 (lvalue
-                                  (name)))
-                              (expr
-                                (non_unary_expr
-                                  (lvalue
-                                    (name)))))))))))))
+                                  (name)))))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (lvalue
+                          (name))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-logical or remains inside a print argument
-==================
-
-BEGIN {
-  print left || right
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (non_unary_print_expr
-                            (lvalue
-                              (name)))
-                          (or)
-                          (print_expr
-                            (non_unary_print_expr
-                              (lvalue
-                                (name)))))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized pipe into getline remains a print argument
+A parenthesized pipe into getline remains a print argument
 ==================
 
 BEGIN {
   print (command | getline input_target)
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -863,14 +1141,14 @@ BEGIN {
       (newline))))
 
 ==================
-an unparenthesized pipe redirects output to a getline expression
+An unparenthesized pipe redirects output to a getline expression
 ==================
 
 BEGIN {
   print value | getline output_target
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -908,7 +1186,7 @@ BEGIN {
       (newline))))
 
 ==================
-a pipe after a getline field source redirects print output
+A pipe after a getline field source redirects print output
 ==================
 
 BEGIN {
@@ -916,7 +1194,7 @@ BEGIN {
   print $getline < (getline x)++ | "cmd"
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -990,14 +1268,140 @@ BEGIN {
       (newline))))
 
 ==================
-output redirection owns a comparison in its target expression
+A greater-than sign after an additive getline source redirects print
+==================
+{ print $getline < "f" > "out" }
+
+---
+
+(program
+  (item_list
+    (item
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (lvalue
+                            (expr
+                              (non_unary_expr
+                                (non_unary_input_function
+                                  (simple_get
+                                    (getline_keyword))
+                                  (expr
+                                    (non_unary_expr
+                                      (string
+                                        (string_content))))))))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (string
+                          (string_content))))))))))))
+    (terminator
+      (newline))))
+
+==================
+Parentheses end a getline before output redirection
+==================
+{ print ($getline < "f") > "out" }
+
+---
+
+(program
+  (item_list
+    (item
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (print_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (expr
+                            (non_unary_expr
+                              (lvalue
+                                (expr
+                                  (non_unary_expr
+                                    (non_unary_input_function
+                                      (simple_get
+                                        (getline_keyword))
+                                      (expr
+                                        (non_unary_expr
+                                          (string
+                                            (string_content))))))))))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (string
+                          (string_content))))))))))))
+    (terminator
+      (newline))))
+
+==================
+A parenthesized getline permits a comparison in the output destination
+==================
+{ printf ($getline < "cmd") > a < x }
+
+---
+
+(program
+  (item_list
+    (item
+      (action
+        (unterminated_statement_list
+          (unterminated_statement
+            (terminatable_statement
+              (simple_statement
+                (print_statement
+                  (simple_print_statement
+                    (printf_keyword)
+                    (print_expr_list
+                      (print_expr
+                        (non_unary_print_expr
+                          (expr
+                            (non_unary_expr
+                              (lvalue
+                                (expr
+                                  (non_unary_expr
+                                    (non_unary_input_function
+                                      (simple_get
+                                        (getline_keyword))
+                                      (expr
+                                        (non_unary_expr
+                                          (string
+                                            (string_content))))))))))))))
+                  (output_redirection
+                    (expr
+                      (non_unary_expr
+                        (non_unary_expr
+                          (lvalue
+                            (name)))
+                        (expr
+                          (non_unary_expr
+                            (lvalue
+                              (name))))))))))))))
+    (terminator
+      (newline))))
+
+==================
+Output redirection owns a comparison in its target expression
 ==================
 
 BEGIN {
   print value > target > suffix
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1037,151 +1441,7 @@ BEGIN {
       (newline))))
 
 ==================
-a print field argument keeps the following output redirection
-==================
-
-BEGIN {
-  print $1 > file
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (expr
-                              (non_unary_expr
-                                (number (number_digits)))))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-multiple print field arguments keep the following append redirection
-==================
-
-BEGIN {
-  print $1, $2 >> archive
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (expr
-                              (non_unary_expr
-                                (number (number_digits)))))))
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (expr
-                              (non_unary_expr
-                                (number (number_digits)))))))))
-                  (output_redirection
-                    (append)
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-a printf field argument keeps the following output redirection
-==================
-
-BEGIN {
-  printf "%s", $field > target
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (printf_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (string
-                            (string_content))))
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (expr
-                              (non_unary_expr
-                                (lvalue
-                                  (name)))))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (lvalue
-                          (name))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-output redirections keep the postfix field update ownership
+Output redirections keep the postfix field update ownership
 ==================
 
 {
@@ -1190,7 +1450,7 @@ output redirections keep the postfix field update ownership
   print $1++ > y = 1
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1213,7 +1473,8 @@ output redirections keep the postfix field update ownership
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number (number_digits)))))
+                                (number
+                                  (number_digits)))))
                           (incr)))))
                   (output_redirection
                     (append)
@@ -1255,7 +1516,8 @@ output redirections keep the postfix field update ownership
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number (number_digits)))))
+                                (number
+                                  (number_digits)))))
                           (incr)))))
                   (output_redirection
                     (expr
@@ -1264,13 +1526,14 @@ output redirections keep the postfix field update ownership
                           (name))
                         (expr
                           (non_unary_expr
-                            (number (number_digits))))))))))
+                            (number
+                              (number_digits))))))))))
             (newline)))))
     (terminator
       (newline))))
 
 ==================
-unparenthesized greater-than becomes output redirection
+Unparenthesized greater-than becomes output redirection
 ==================
 
 BEGIN {
@@ -1278,7 +1541,7 @@ BEGIN {
   after
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1321,128 +1584,7 @@ BEGIN {
       (newline))))
 
 ==================
-continuation between names preserves their concatenation
-==================
-BEGIN { print x \
-y }
-------------------
-
-(program
-  (item
-    (pattern
-      (special_pattern
-        (begin_keyword)))
-    (action
-      (unterminated_statement_list
-        (unterminated_statement
-          (terminatable_statement
-            (simple_statement
-              (print_statement
-                (simple_print_statement
-                  (print_keyword)
-                  (print_expr_list
-                    (print_expr
-                      (non_unary_print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name)))
-                        (non_unary_print_expr
-                          (lvalue
-                            (name)))))))))))))))
-
-==================
-a print argument accepts a continuation before the separating comma
-==================
-
-BEGIN {
-  print first\
-, second
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name))))
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-newlines and continuations after commas stay inside a print argument list
-==================
-
-BEGIN {
-  print first,
-    second,\
-    third
-}
-
-------------------
-
-(program
-  (item_list
-    (newline_opt
-      (newline))
-    (item
-      (pattern
-        (special_pattern
-          (begin_keyword)))
-      (action
-        (newline_opt
-          (newline))
-        (terminated_statement_list
-          (terminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name))))
-                      (newline_opt
-                        (newline))
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name))))
-                      (print_expr
-                        (non_unary_print_expr
-                          (lvalue
-                            (name)))))))))
-            (newline)))))
-    (terminator
-      (newline))))
-
-==================
-continuations before and after append redirection preserve its structure
+Continuations before and after append redirection preserve its structure
 ==================
 
 BEGIN {
@@ -1451,7 +1593,7 @@ BEGIN {
 destination
 }
 
-------------------
+---
 
 (program
   (item_list
@@ -1487,184 +1629,48 @@ destination
       (newline))))
 
 ==================
-a greater-than sign after an additive getline source redirects print
+Continuation between names preserves their concatenation
 ==================
-{ print $getline < "f" > "out" }
-
-------------------
+BEGIN { print x \
+y }
+---
 
 (program
-  (item_list
-    (item
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
+  (item
+    (pattern
+      (special_pattern
+        (begin_keyword)))
+    (action
+      (unterminated_statement_list
+        (unterminated_statement
+          (terminatable_statement
+            (simple_statement
+              (print_statement
+                (simple_print_statement
+                  (print_keyword)
+                  (print_expr_list
+                    (print_expr
+                      (non_unary_print_expr
                         (non_unary_print_expr
-                          (lvalue
-                            (expr
-                              (non_unary_expr
-                                (non_unary_input_function
-                                  (simple_get
-                                    (getline_keyword))
-                                  (expr
-                                    (non_unary_expr
-                                      (string
-                                        (string_content))))))))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (string
-                          (string_content))))))))))))
-    (terminator
-      (newline))))
-
-==================
-parentheses end a getline before output redirection
-==================
-{ print ($getline < "f") > "out" }
-
-------------------
-
-(program
-  (item_list
-    (item
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (print_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (expr
-                            (non_unary_expr
-                              (lvalue
-                                (expr
-                                  (non_unary_expr
-                                    (non_unary_input_function
-                                      (simple_get
-                                        (getline_keyword))
-                                      (expr
-                                        (non_unary_expr
-                                          (string
-                                            (string_content))))))))))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (string
-                          (string_content))))))))))))
-    (terminator
-      (newline))))
-
-==================
-a parenthesized getline permits a comparison in the output destination
-==================
-{ printf ($getline < "cmd") > a < x }
-
-------------------
-
-(program
-  (item_list
-    (item
-      (action
-        (unterminated_statement_list
-          (unterminated_statement
-            (terminatable_statement
-              (simple_statement
-                (print_statement
-                  (simple_print_statement
-                    (printf_keyword)
-                    (print_expr_list
-                      (print_expr
-                        (non_unary_print_expr
-                          (expr
-                            (non_unary_expr
-                              (lvalue
-                                (expr
-                                  (non_unary_expr
-                                    (non_unary_input_function
-                                      (simple_get
-                                        (getline_keyword))
-                                      (expr
-                                        (non_unary_expr
-                                          (string
-                                            (string_content))))))))))))))
-                  (output_redirection
-                    (expr
-                      (non_unary_expr
-                        (non_unary_expr
                           (lvalue
                             (name)))
-                        (expr
-                          (non_unary_expr
-                            (lvalue
-                              (name))))))))))))))
-    (terminator
-      (newline))))
+                        (non_unary_print_expr
+                          (lvalue
+                            (name)))))))))))))))
 
 ==================
-a comma in a grouped print comment does not create an argument list
-:cst
-==================
-{ print (x && # ,
- y) }
-------------------
-
-0:0  - 1:5    program
-0:0  - 1:5      item
-0:0  - 1:5        action: action
-0:0  - 0:1          "{"
-0:2  - 1:3          body: unterminated_statement_list
-0:2  - 1:3            unterminated_statement
-0:2  - 1:3              statement: terminatable_statement
-0:2  - 1:3                simple_statement
-0:2  - 1:3                  print_statement
-0:2  - 1:3                    statement: simple_print_statement
-0:2  - 0:7                      print_keyword `print`
-0:8  - 1:3                      arguments: print_expr_list
-0:8  - 1:3                        print_expr
-0:8  - 1:3                          non_unary_print_expr
-0:8  - 0:9                            "("
-0:9  - 1:2                            expr
-0:9  - 1:2                              non_unary_expr
-0:9  - 0:10                               left: non_unary_expr
-0:9  - 0:10                                 lvalue
-0:9  - 0:10                                   name `x`
-0:11 - 0:13                               operator: and `&&`
-0:14 - 0:17                               comment `# ,`
-0:17 - 1:0                                newline_opt
-0:17 - 1:0                                  newline
-0:17 - 0:18                                   `\n`
-1:1  - 1:2                                right: expr
-1:1  - 1:2                                  non_unary_expr
-1:1  - 1:2                                    lvalue
-1:1  - 1:2                                      name `y`
-1:2  - 1:3                            ")"
-1:4  - 1:5          "}"
-
-==================
-separated append characters cannot form one operator
+Separated append characters cannot form one operator
 :error
 ==================
 { print x >\
 > y }
 
-------------------
+---
 
 ==================
-greater-than-or-equal without a right operand is rejected
+Greater-than-or-equal without a right operand is rejected
 :error
 ==================
 BEGIN { print value >= }
 
-------------------
+---

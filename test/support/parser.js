@@ -71,7 +71,7 @@ function writeSource(source) {
   return path;
 }
 
-// The CLI exposes only the final CST, so intermediate checks replay short history prefixes.
+// Replay edit prefixes because the CLI returns only the final CST.
 export function parse(source, edits = []) {
   const path = writeSource(source);
   const arguments_ = [

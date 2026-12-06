@@ -5,7 +5,11 @@
 "\\" @punctuation.special
 
 [
-  (number)
+  (number_digits)
+  (decimal_point)
+  (exponent_marker)
+  (exponent_sign)
+  (literal_suffix)
   (duplication_count)
 ] @number
 
@@ -20,22 +24,39 @@
   (break_keyword)
   (continue_keyword)
   (delete_keyword)
-  (do_keyword)
-  (else_keyword)
   (end_keyword)
   (exit_keyword)
-  (for_keyword)
-  (function_keyword)
   (getline_keyword)
-  (if_keyword)
-  (in_keyword)
   (next_keyword)
   (nextfile_keyword)
   (print_keyword)
   (printf_keyword)
-  (return_keyword)
-  (while_keyword)
 ] @keyword
+
+[
+  (do_keyword)
+  (for_keyword)
+  (while_keyword)
+] @keyword.repeat
+
+[
+  (else_keyword)
+  (if_keyword)
+] @keyword.conditional
+
+(function_keyword) @keyword.function
+
+(return_keyword) @keyword.return
+
+[
+  (terminated_statement
+    (in_keyword) @keyword.repeat)
+  (unterminated_statement
+    (in_keyword) @keyword.repeat)
+]
+
+(_
+  operator: (in_keyword) @keyword.operator)
 
 [
   (add_assign)

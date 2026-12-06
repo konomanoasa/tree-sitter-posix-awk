@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import AWK from "@konomanoasa/tree-sitter-posix-awk";
+import Parser from "tree-sitter";
 import {
   clean,
   contains,
@@ -87,6 +89,11 @@ for (const { name, valid, invalid } of [
     invalid: String.raw`[a\134\135z-a]`,
   },
   {
+    name: "a hyphen after a range ending an unterminated decoded bracket",
+    valid: String.raw`\133a-c-`,
+    invalid: String.raw`\133a-c-e`,
+  },
+  {
     name: "a decoded backslash quotes a decoded hyphen",
     valid: String.raw`[z\134\055a]`,
     invalid: String.raw`[z\055a]`,
@@ -139,6 +146,29 @@ for (const { name, valid, invalid } of [
   });
 }
 
+for (const { name, before, after } of [
+  { name: "before a bracket", before: "", after: "[z-a]" },
+  { name: "as a bracket member", before: "[", after: "z-a]" },
+  { name: "after a backslash", before: "\\", after: "[z-a]" },
+  { name: "in a collating symbol", before: "[[.", after: ".]z-a]" },
+  { name: "as a range start", before: "[", after: "-az-a]" },
+]) {
+  test(`posix_awk: range validation continues after an undecodable byte ${name}`, () => {
+    for (const [prefix, suffix] of [
+      ["BEGIN { x = /", "/ }\n"],
+      ["{ print /", "/ }\n"],
+      ["/", "/\n"],
+    ]) {
+      const source = Buffer.concat([
+        Buffer.from(prefix + before),
+        Buffer.from([0x9b]),
+        Buffer.from(after + suffix),
+      ]);
+      assertStatus(`${prefix}${before}\\x9b${after}`, parse(source), 1);
+    }
+  });
+}
+
 freshTest(
   "a long continuation gap preserves a for-in header",
   `{ for (k in array ${"\\\n".repeat(longContinuationCount)}); }`,
@@ -149,13 +179,20 @@ freshTest(
 );
 
 freshTest(
-  "a long number remains one leaf",
+  "a long integer owns one continuous digit run",
   `{ print ${"1".repeat(longNumberDigits)} }\n`,
   (tree) => {
-    const numbers = [...tree.matchAll(/^0:([0-9]+) +- +0:([0-9]+) +number /gm)];
+    const numbers = [
+      ...tree.matchAll(
+        /^0:([0-9]+) +- +0:([0-9]+) +(?:number$|integer: number_digits )/gm,
+      ),
+    ];
     assert.deepEqual(
       numbers.map((match) => [Number(match[1]), Number(match[2])]),
-      [[8, 8 + longNumberDigits]],
+      [
+        [8, 8 + longNumberDigits],
+        [8, 8 + longNumberDigits],
+      ],
     );
   },
 );
@@ -417,7 +454,11 @@ for (const { name, initial, final, edits, number } of [
     lines(`BEGIN { print ${initial} }`),
     lines(`BEGIN { print ${final} }`),
     edits,
-    (tree) => contains(tree, `number \`${number}\``),
+    (tree) =>
+      assert.match(
+        tree,
+        new RegExp(`^0:14 +- +0:${14 + number.length} +number$`, "m"),
+      ),
   );
 }
 
@@ -1411,7 +1452,7 @@ for (const { name, initial, changed, removed, inserted, expected } of [
     changed: lines("BEGIN { print 1\\", "e+x }"),
     removed: "e+2",
     inserted: "e+x",
-    expected: "number `1`",
+    expected: "integer: number_digits `1`",
   },
 ]) {
   determinismTest(
@@ -1776,4 +1817,73 @@ for (const { name, source, successful } of normalWorkloads()) {
 test("posix_awk: a long builtin call continuation gap parses through EOF", () => {
   const source = `{ length ${"\\\n".repeat(builtinContinuationCount)}(1) }`;
   assert.equal(parseSummary(source).successful, true);
+});
+
+for (const { initial, final, byte, insert } of [
+  { initial: "1", final: "1.", byte: 1, insert: "." },
+  { initial: "1.", final: "1.L", byte: 2, insert: "L" },
+  { initial: "1F", final: "1e2F", byte: 1, insert: "e2" },
+  { initial: "1e2", final: "1e-2", byte: 2, insert: "-" },
+]) {
+  const prefix = "{getline x < ";
+  const start = `${prefix}${initial}}`;
+  const end = `${prefix}${final}}`;
+  determinismTest(
+    `getline decimal edit from ${initial} to ${final}`,
+    start,
+    end,
+    [{ byte: prefix.length + byte, deleteBytes: 0, insert }],
+    clean,
+  );
+  determinismTest(
+    `getline decimal edit from ${final} to ${initial}`,
+    end,
+    start,
+    [{ byte: prefix.length + byte, deleteBytes: insert.length, insert: "" }],
+    clean,
+  );
+}
+
+test("numeric leaves partition the first literal at dialect-specific boundaries", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  const spellings = {
+    "0x4489": ["0"],
+    "0755": ["0755"],
+    "1e2foo": ["1", "e", "2", "f"],
+    ".5F": [".", "5", "F"],
+    "1.L": ["1", ".", "L"],
+    "1f": ["1"],
+  };
+  for (const [source, parts] of Object.entries(spellings)) {
+    const tree = parser.parse(source);
+    assert.equal(tree.rootNode.hasError, false, source);
+    const [number] = tree.rootNode.descendantsOfType("number");
+    assert.deepEqual(
+      number.namedChildren.map((child) => child.text),
+      parts,
+      source,
+    );
+    assert.equal(number.text, parts.join(""), source);
+  }
+});
+
+test("ERE interval bounds retain the source spelling of decoded digits", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (const [source, bounds] of Object.entries({
+    "/a{\\061}/": ["\\061"],
+    "/a{\\8,\\071}/": ["\\8", "\\071"],
+    "/a{1\\060,25\\065}/": ["1\\060", "25\\065"],
+  })) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root.descendantsOfType("duplication_count").map((node) => node.text),
+      bounds,
+    );
+  }
+  for (const source of ["/a{\\8?{10}/", "/a{\\062,\\061}/", "/a{25\\066}/"]) {
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
 });

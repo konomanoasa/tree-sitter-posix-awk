@@ -791,6 +791,15 @@ const definition = {
     $._ere_interval_opening,
     $._ere_literal_brace,
     $._error_sentinel,
+    $._number_boundary,
+    $._number_integer,
+    $._number_point,
+    $._number_fraction,
+    $._number_marker,
+    $._number_sign,
+    $._number_exponent,
+    $._number_suffix,
+    $.duplication_count,
   ],
 
   word: ($) => $.name,
@@ -1018,9 +1027,34 @@ const definition = {
 
     name: () => /[A-Za-z_][A-Za-z0-9_]*/,
 
-    number: () =>
-      /(([0-9]+[.][0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)[fFlL]?|[0-9]+/,
-
+    number: ($) => {
+      const point = alias($._number_point, $.decimal_point);
+      const fraction = field(
+        "fraction",
+        alias($._number_fraction, $.number_digits),
+      );
+      return seq(
+        $._number_boundary,
+        choice(
+          seq(
+            field("integer", alias($._number_integer, $.number_digits)),
+            optional(seq(point, optional(fraction))),
+          ),
+          seq(point, fraction),
+        ),
+        optional(
+          seq(
+            alias($._number_marker, $.exponent_marker),
+            optional(alias($._number_sign, $.exponent_sign)),
+            field(
+              "exponent_digits",
+              alias($._number_exponent, $.number_digits),
+            ),
+          ),
+        ),
+        optional(alias($._number_suffix, $.literal_suffix)),
+      );
+    },
     string: ($) =>
       seq(
         field("opening", alias($._string_opening, '"')),
@@ -1090,8 +1124,6 @@ const definition = {
         ),
         $._ere_close_brace,
       ),
-
-    duplication_count: () => token.immediate(/[0-9]+/),
 
     bracket_expression: ($) =>
       seq(

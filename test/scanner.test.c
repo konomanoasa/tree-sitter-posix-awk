@@ -85,7 +85,7 @@ static void resume_mock_lexer(MockLexer *mock) {
 
 enum {
   SERIALIZATION_GUARD_BYTE = 0x5a,
-  SERIALIZED_HEADER_BYTES = 63,
+  SERIALIZED_HEADER_BYTES = 64,
   SERIALIZED_OUTLINE_BYTES = 28,
   SERIALIZED_CACHE_COUNT_OFFSET = 45,
   BOUNDARY_DIGIT_BITS = 2,
@@ -159,6 +159,7 @@ static unsigned serialize_state(ScannerState *state, char *buffer) {
 static void
 assert_state_equal(const ScannerState *actual, const ScannerState *expected) {
   assert(actual->mode == expected->mode);
+  assert(actual->number == expected->number);
   const BoundaryState *left = &actual->boundary;
   const BoundaryState *right = &expected->boundary;
   assert(left->active == right->active);
@@ -1482,7 +1483,9 @@ static int test_ere_brace_classification(void) {
     {"a missing minimum leaves a literal brace", "{,2}", ERE_LITERAL_BRACE},
     {"a name leaves a literal brace", "{name}", ERE_LITERAL_BRACE},
     {"a blank prevents an interval", "{ 2}", ERE_LITERAL_BRACE},
-    {"an escaped digit is not an interval count", "{\\062}", ERE_LITERAL_BRACE},
+    {"an octal escape supplies an interval digit",
+      "{\\062}",
+      ERE_INTERVAL_OPENING},
     {"EOF after a brace does not start an interval", "{", ERE_LITERAL_BRACE},
     {"a closing brace is required for an interval", "{1,2", ERROR_SENTINEL},
     {"layout cannot split interval bounds", "{1, 2}", ERROR_SENTINEL},
@@ -2504,6 +2507,10 @@ static int test_local_expression_selection(void) {
       ROOT},
     {"literal contents do not require selection",
       "\"getline < x++\" ~ /getline[<+]/",
+      false,
+      LOCAL_ROOT},
+    {"a rejected ERE range in an ordinary assignment stays in grammar",
+      "x = /[z-a]/",
       false,
       LOCAL_ROOT},
     {"comments do not require selection",

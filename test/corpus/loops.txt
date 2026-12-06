@@ -304,7 +304,7 @@ BEGIN {
                     (name))
                   (expr
                     (non_unary_expr
-                      (number))))))
+                      (number (number_digits)))))))
             (expr
               (non_unary_expr
                 (non_unary_expr

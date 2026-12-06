@@ -63,7 +63,7 @@ BEGIN {
                       (expr_list
                         (expr
                           (non_unary_expr
-                            (number)))))))))
+                            (number (number_digits))))))))))
             (newline)))))
     (terminator
       (newline))))
@@ -101,14 +101,14 @@ BEGIN {
                         (multiple_expr_list
                           (expr
                             (non_unary_expr
-                              (number)))
+                              (number (number_digits))))
                           (expr
                             (non_unary_expr
                               (lvalue
                                 (name))))
                           (expr
                             (non_unary_expr
-                              (number))))))))))
+                              (number (number_digits)))))))))))
             (newline)))))
     (terminator
       (newline))))
@@ -196,7 +196,7 @@ BEGIN {
                                   (name)))
                               (expr
                                 (non_unary_expr
-                                  (number))))))))))))
+                                  (number (number_digits)))))))))))))
             (newline)))))
     (terminator
       (newline))))
@@ -252,7 +252,7 @@ BEGIN {
                                         (name))))
                                   (expr
                                     (non_unary_expr
-                                      (number))))))))))))))
+                                      (number (number_digits)))))))))))))))
             (newline))
           (terminated_statement
             (terminatable_statement
@@ -1407,7 +1407,7 @@ BEGIN {
                     (div_assign)
                     (expr
                       (non_unary_expr
-                        (number)))))))
+                        (number (number_digits))))))))
             (newline)))))
     (terminator
       (newline))))
@@ -1447,7 +1447,7 @@ BEGIN {
                         (name)))
                     (expr
                       (non_unary_expr
-                        (number)))))))
+                        (number (number_digits))))))))
             (newline)))))
     (terminator
       (newline))))
@@ -2005,7 +2005,7 @@ $$(-x^2)++
                                     (name)))
                                 (expr
                                   (non_unary_expr
-                                    (number)))))))))))))
+                                    (number (number_digits))))))))))))))
             (incr)))))
     (terminator
       (newline))))

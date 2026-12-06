@@ -76,7 +76,8 @@ print 1 }
 2:6  - 2:7                        arguments: print_expr_list
 2:6  - 2:7                          print_expr
 2:6  - 2:7                            non_unary_print_expr
-2:6  - 2:7                              number `1`
+2:6  - 2:7                              number
+2:6  - 2:7                                integer: number_digits `1`
 2:8  - 2:9            "}"
 2:9  - 3:0        terminator: terminator
 2:9  - 3:0          newline

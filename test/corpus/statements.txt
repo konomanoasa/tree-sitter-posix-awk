@@ -247,7 +247,7 @@ BEGIN {
                       (name)))
                   (expr
                     (non_unary_expr
-                      (number))))))
+                      (number (number_digits)))))))
             (newline)))))
     (terminator
       (newline))))

@@ -23,13 +23,13 @@ BEGIN { print 1.5 1. .5 1e+2 }
                         (non_unary_print_expr
                           (non_unary_print_expr
                             (non_unary_print_expr
-                              (number))
+                              (number (number_digits) (decimal_point) (number_digits)))
                             (non_unary_print_expr
-                              (number)))
+                              (number (number_digits) (decimal_point))))
                           (non_unary_print_expr
-                            (number)))
+                            (number (decimal_point) (number_digits))))
                         (non_unary_print_expr
-                          (number))))))))))))))
+                          (number (number_digits) (exponent_marker) (exponent_sign) (number_digits)))))))))))))))
 
 ==================
 floating suffixes remain inside their decimal number tokens
@@ -53,16 +53,16 @@ BEGIN { print 1.0f, .5F, 1e2l, 1.L }
                   (print_expr_list
                     (print_expr
                       (non_unary_print_expr
-                        (number)))
+                        (number (number_digits) (decimal_point) (number_digits) (literal_suffix))))
                     (print_expr
                       (non_unary_print_expr
-                        (number)))
+                        (number (decimal_point) (number_digits) (literal_suffix))))
                     (print_expr
                       (non_unary_print_expr
-                        (number)))
+                        (number (number_digits) (exponent_marker) (number_digits) (literal_suffix))))
                     (print_expr
                       (non_unary_print_expr
-                        (number)))))))))))))
+                        (number (number_digits) (decimal_point) (literal_suffix))))))))))))))
 
 ==================
 hexadecimal spelling does not become one number
@@ -87,7 +87,7 @@ BEGIN { print 0x10 }
                     (print_expr
                       (non_unary_print_expr
                         (non_unary_print_expr
-                          (number))
+                          (number (number_digits)))
                         (non_unary_print_expr
                           (lvalue
                             (name)))))))))))))))
@@ -105,7 +105,7 @@ f
       (expr
         (non_unary_expr
           (non_unary_expr
-            (number))
+            (number (number_digits)))
           (non_unary_expr
             (lvalue
               (name))))))))
@@ -123,9 +123,9 @@ continued decimal digits remain separate numbers
       (expr
         (non_unary_expr
           (non_unary_expr
-            (number))
+            (number (number_digits)))
           (non_unary_expr
-            (number)))))))
+            (number (number_digits))))))))
 
 ==================
 number boundary in <TAB>1.5
@@ -150,7 +150,10 @@ number boundary in <TAB>1.5
 0:9  - 0:12                       arguments: print_expr_list
 0:9  - 0:12                         print_expr
 0:9  - 0:12                           non_unary_print_expr
-0:9  - 0:12                             number `1.5`
+0:9  - 0:12                             number
+0:9  - 0:10                               integer: number_digits `1`
+0:10 - 0:11                               decimal_point `.`
+0:11 - 0:12                               fraction: number_digits `5`
 0:13 - 0:14           "}"
 0:14 - 1:0        terminator: terminator
 0:14 - 1:0          newline
@@ -179,7 +182,8 @@ number boundary in 123
 0:8  - 0:11                       arguments: print_expr_list
 0:8  - 0:11                         print_expr
 0:8  - 0:11                           non_unary_print_expr
-0:8  - 0:11                             number `123`
+0:8  - 0:11                             number
+0:8  - 0:11                               integer: number_digits `123`
 0:12 - 0:13           "}"
 0:13 - 1:0        terminator: terminator
 0:13 - 1:0          newline
@@ -208,7 +212,9 @@ number boundary in .5
 0:8  - 0:10                       arguments: print_expr_list
 0:8  - 0:10                         print_expr
 0:8  - 0:10                           non_unary_print_expr
-0:8  - 0:10                             number `.5`
+0:8  - 0:10                             number
+0:8  - 0:9                                decimal_point `.`
+0:9  - 0:10                               fraction: number_digits `5`
 0:11 - 0:12           "}"
 0:12 - 1:0        terminator: terminator
 0:12 - 1:0          newline
@@ -237,7 +243,13 @@ number boundary in 1.5e+2
 0:8  - 0:14                       arguments: print_expr_list
 0:8  - 0:14                         print_expr
 0:8  - 0:14                           non_unary_print_expr
-0:8  - 0:14                             number `1.5e+2`
+0:8  - 0:14                             number
+0:8  - 0:9                                integer: number_digits `1`
+0:9  - 0:10                               decimal_point `.`
+0:10 - 0:11                               fraction: number_digits `5`
+0:11 - 0:12                               exponent_marker `e`
+0:12 - 0:13                               exponent_sign `+`
+0:13 - 0:14                               exponent_digits: number_digits `2`
 0:15 - 0:16           "}"
 0:16 - 1:0        terminator: terminator
 0:16 - 1:0          newline
@@ -266,7 +278,11 @@ number boundary in 1.0f
 0:8  - 0:12                       arguments: print_expr_list
 0:8  - 0:12                         print_expr
 0:8  - 0:12                           non_unary_print_expr
-0:8  - 0:12                             number `1.0f`
+0:8  - 0:12                             number
+0:8  - 0:9                                integer: number_digits `1`
+0:9  - 0:10                               decimal_point `.`
+0:10 - 0:11                               fraction: number_digits `0`
+0:11 - 0:12                               literal_suffix `f`
 0:13 - 0:14           "}"
 0:14 - 1:0        terminator: terminator
 0:14 - 1:0          newline
@@ -295,7 +311,10 @@ number boundary in .5F
 0:8  - 0:11                       arguments: print_expr_list
 0:8  - 0:11                         print_expr
 0:8  - 0:11                           non_unary_print_expr
-0:8  - 0:11                             number `.5F`
+0:8  - 0:11                             number
+0:8  - 0:9                                decimal_point `.`
+0:9  - 0:10                               fraction: number_digits `5`
+0:10 - 0:11                               literal_suffix `F`
 0:12 - 0:13           "}"
 0:13 - 1:0        terminator: terminator
 0:13 - 1:0          newline
@@ -324,7 +343,11 @@ number boundary in 1e2l
 0:8  - 0:12                       arguments: print_expr_list
 0:8  - 0:12                         print_expr
 0:8  - 0:12                           non_unary_print_expr
-0:8  - 0:12                             number `1e2l`
+0:8  - 0:12                             number
+0:8  - 0:9                                integer: number_digits `1`
+0:9  - 0:10                               exponent_marker `e`
+0:10 - 0:11                               exponent_digits: number_digits `2`
+0:11 - 0:12                               literal_suffix `l`
 0:13 - 0:14           "}"
 0:14 - 1:0        terminator: terminator
 0:14 - 1:0          newline
@@ -353,7 +376,10 @@ number boundary in 1.L
 0:8  - 0:11                       arguments: print_expr_list
 0:8  - 0:11                         print_expr
 0:8  - 0:11                           non_unary_print_expr
-0:8  - 0:11                             number `1.L`
+0:8  - 0:11                             number
+0:8  - 0:9                                integer: number_digits `1`
+0:9  - 0:10                               decimal_point `.`
+0:10 - 0:11                               literal_suffix `L`
 0:12 - 0:13           "}"
 0:13 - 1:0        terminator: terminator
 0:13 - 1:0          newline
@@ -382,7 +408,14 @@ number boundary in 1.5e+2F
 0:8  - 0:15                       arguments: print_expr_list
 0:8  - 0:15                         print_expr
 0:8  - 0:15                           non_unary_print_expr
-0:8  - 0:15                             number `1.5e+2F`
+0:8  - 0:15                             number
+0:8  - 0:9                                integer: number_digits `1`
+0:9  - 0:10                               decimal_point `.`
+0:10 - 0:11                               fraction: number_digits `5`
+0:11 - 0:12                               exponent_marker `e`
+0:12 - 0:13                               exponent_sign `+`
+0:13 - 0:14                               exponent_digits: number_digits `2`
+0:14 - 0:15                               literal_suffix `F`
 0:16 - 0:17           "}"
 0:17 - 1:0        terminator: terminator
 0:17 - 1:0          newline
@@ -412,7 +445,11 @@ number boundary in 1.5ff
 0:8  - 0:13                         print_expr
 0:8  - 0:13                           non_unary_print_expr
 0:8  - 0:12                             left: non_unary_print_expr
-0:8  - 0:12                               number `1.5f`
+0:8  - 0:12                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 decimal_point `.`
+0:10 - 0:11                                 fraction: number_digits `5`
+0:11 - 0:12                                 literal_suffix `f`
 0:12 - 0:13                             right: non_unary_print_expr
 0:12 - 0:13                               lvalue
 0:12 - 0:13                                 name `f`
@@ -445,7 +482,11 @@ number boundary in 1e2LL
 0:8  - 0:13                         print_expr
 0:8  - 0:13                           non_unary_print_expr
 0:8  - 0:12                             left: non_unary_print_expr
-0:8  - 0:12                               number `1e2L`
+0:8  - 0:12                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 exponent_marker `e`
+0:10 - 0:11                                 exponent_digits: number_digits `2`
+0:11 - 0:12                                 literal_suffix `L`
 0:12 - 0:13                             right: non_unary_print_expr
 0:12 - 0:13                               lvalue
 0:12 - 0:13                                 name `L`
@@ -478,7 +519,8 @@ number boundary in 1f
 0:8  - 0:10                         print_expr
 0:8  - 0:10                           non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             right: non_unary_print_expr
 0:9  - 0:10                               lvalue
 0:9  - 0:10                                 name `f`
@@ -511,7 +553,8 @@ number boundary in 1e+ x
 0:8  - 0:13                         print_expr
 0:8  - 0:13                           non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:13                             right: non_unary_print_expr
 0:9  - 0:10                               left: non_unary_print_expr
 0:9  - 0:10                                 lvalue
@@ -550,7 +593,8 @@ number boundary in 1ef
 0:8  - 0:11                         print_expr
 0:8  - 0:11                           non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:11                             right: non_unary_print_expr
 0:9  - 0:11                               lvalue
 0:9  - 0:11                                 name `ef`
@@ -583,7 +627,9 @@ number boundary in 1.e+f
 0:8  - 0:13                         print_expr
 0:8  - 0:13                           non_unary_print_expr
 0:8  - 0:10                             left: non_unary_print_expr
-0:8  - 0:10                               number `1.`
+0:8  - 0:10                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 decimal_point `.`
 0:10 - 0:13                             right: non_unary_print_expr
 0:10 - 0:11                               left: non_unary_print_expr
 0:10 - 0:11                                 lvalue
@@ -622,7 +668,9 @@ number boundary in .5eL
 0:8  - 0:12                         print_expr
 0:8  - 0:12                           non_unary_print_expr
 0:8  - 0:10                             left: non_unary_print_expr
-0:8  - 0:10                               number `.5`
+0:8  - 0:10                               number
+0:8  - 0:9                                  decimal_point `.`
+0:9  - 0:10                                 fraction: number_digits `5`
 0:10 - 0:12                             right: non_unary_print_expr
 0:10 - 0:12                               lvalue
 0:10 - 0:12                                 name `eL`
@@ -656,15 +704,18 @@ integer digits stay separate across a continuation
 0:8  - 1:3                          print_expr
 0:8  - 1:3                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             "\\"
 1:0  - 1:3                              right: non_unary_print_expr
 1:0  - 1:1                                left: non_unary_print_expr
-1:0  - 1:1                                  number `2`
+1:0  - 1:1                                  number
+1:0  - 1:1                                    integer: number_digits `2`
 1:1  - 1:2                                "*"
 1:2  - 1:3                                right: print_expr
 1:2  - 1:3                                  non_unary_print_expr
-1:2  - 1:3                                    number `3`
+1:2  - 1:3                                    number
+1:2  - 1:3                                      integer: number_digits `3`
 1:4  - 1:5            "}"
 1:5  - 2:0        terminator: terminator
 1:5  - 2:0          newline
@@ -695,10 +746,13 @@ decimal point stay separate across a continuation
 0:8  - 1:2                          print_expr
 0:8  - 1:2                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             "\\"
 1:0  - 1:2                              right: non_unary_print_expr
-1:0  - 1:2                                number `.2`
+1:0  - 1:2                                number
+1:0  - 1:1                                  decimal_point `.`
+1:1  - 1:2                                  fraction: number_digits `2`
 1:3  - 1:4            "}"
 1:4  - 2:0        terminator: terminator
 1:4  - 2:0          newline
@@ -729,10 +783,13 @@ fraction digits stay separate across a continuation
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:10                             left: non_unary_print_expr
-0:8  - 0:10                               number `1.`
+0:8  - 0:10                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 decimal_point `.`
 0:10 - 0:11                             "\\"
 1:0  - 1:1                              right: non_unary_print_expr
-1:0  - 1:1                                number `2`
+1:0  - 1:1                                number
+1:0  - 1:1                                  integer: number_digits `2`
 1:2  - 1:3            "}"
 1:3  - 2:0        terminator: terminator
 1:3  - 2:0          newline
@@ -763,7 +820,8 @@ e2 }
 0:8  - 1:2                          print_expr
 0:8  - 1:2                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             "\\"
 1:0  - 1:2                              right: non_unary_print_expr
 1:0  - 1:2                                lvalue
@@ -798,7 +856,8 @@ exponent sign stay separate across a continuation
 0:8  - 1:2                          print_expr
 0:8  - 1:2                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 1:2                              right: non_unary_print_expr
 0:9  - 0:10                               left: non_unary_print_expr
 0:9  - 0:10                                 lvalue
@@ -807,7 +866,8 @@ exponent sign stay separate across a continuation
 1:0  - 1:1                                "+"
 1:1  - 1:2                                right: print_expr
 1:1  - 1:2                                  non_unary_print_expr
-1:1  - 1:2                                    number `2`
+1:1  - 1:2                                    number
+1:1  - 1:2                                      integer: number_digits `2`
 1:3  - 1:4            "}"
 1:4  - 2:0        terminator: terminator
 1:4  - 2:0          newline
@@ -838,7 +898,8 @@ exponent digits stay separate across a continuation
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 1:1                              right: non_unary_print_expr
 0:9  - 0:10                               left: non_unary_print_expr
 0:9  - 0:10                                 lvalue
@@ -847,7 +908,8 @@ exponent digits stay separate across a continuation
 0:11 - 0:12                               "\\"
 1:0  - 1:1                                right: print_expr
 1:0  - 1:1                                  non_unary_print_expr
-1:0  - 1:1                                    number `2`
+1:0  - 1:1                                    number
+1:0  - 1:1                                      integer: number_digits `2`
 1:2  - 1:3            "}"
 1:3  - 2:0        terminator: terminator
 1:3  - 2:0          newline
@@ -878,7 +940,9 @@ f }
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:10                             left: non_unary_print_expr
-0:8  - 0:10                               number `1.`
+0:8  - 0:10                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 decimal_point `.`
 0:10 - 0:11                             "\\"
 1:0  - 1:1                              right: non_unary_print_expr
 1:0  - 1:1                                lvalue
@@ -913,7 +977,10 @@ L }
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:11                             left: non_unary_print_expr
-0:8  - 0:11                               number `1e2`
+0:8  - 0:11                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 exponent_marker `e`
+0:10 - 0:11                                 exponent_digits: number_digits `2`
 0:11 - 0:12                             "\\"
 1:0  - 1:1                              right: non_unary_print_expr
 1:0  - 1:1                                lvalue
@@ -948,7 +1015,8 @@ f }
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             "\\"
 1:0  - 1:1                              right: non_unary_print_expr
 1:0  - 1:1                                lvalue
@@ -983,7 +1051,8 @@ e+x }
 0:8  - 1:3                          print_expr
 0:8  - 1:3                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 0:10                             "\\"
 1:0  - 1:3                              right: non_unary_print_expr
 1:0  - 1:1                                left: non_unary_print_expr
@@ -1024,7 +1093,8 @@ a token-boundary continuation preserves incomplete exponent and sign
 0:8  - 1:2                          print_expr
 0:8  - 1:2                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 1:2                              right: non_unary_print_expr
 0:9  - 0:10                               left: non_unary_print_expr
 0:9  - 0:10                                 lvalue
@@ -1065,7 +1135,8 @@ x }
 0:8  - 1:1                          print_expr
 0:8  - 1:1                            non_unary_print_expr
 0:8  - 0:9                              left: non_unary_print_expr
-0:8  - 0:9                                number `1`
+0:8  - 0:9                                number
+0:8  - 0:9                                  integer: number_digits `1`
 0:9  - 1:1                              right: non_unary_print_expr
 0:9  - 0:10                               left: non_unary_print_expr
 0:9  - 0:10                                 lvalue
@@ -1106,7 +1177,11 @@ oo }
 0:8  - 1:2                          print_expr
 0:8  - 1:2                            non_unary_print_expr
 0:8  - 0:12                             left: non_unary_print_expr
-0:8  - 0:12                               number `1.0f`
+0:8  - 0:12                               number
+0:8  - 0:9                                  integer: number_digits `1`
+0:9  - 0:10                                 decimal_point `.`
+0:10 - 0:11                                 fraction: number_digits `0`
+0:11 - 0:12                                 literal_suffix `f`
 0:12 - 0:13                             "\\"
 1:0  - 1:2                              right: non_unary_print_expr
 1:0  - 1:2                                lvalue
@@ -1130,7 +1205,14 @@ a decimal constant includes its exponent and suffix
 0:0 - 0:7         pattern: normal_pattern
 0:0 - 0:7           expr
 0:0 - 0:7             non_unary_expr
-0:0 - 0:7               number `1.2e+3F`
+0:0 - 0:7               number
+0:0 - 0:1                 integer: number_digits `1`
+0:1 - 0:2                 decimal_point `.`
+0:2 - 0:3                 fraction: number_digits `2`
+0:3 - 0:4                 exponent_marker `e`
+0:4 - 0:5                 exponent_sign `+`
+0:5 - 0:6                 exponent_digits: number_digits `3`
+0:6 - 0:7                 literal_suffix `F`
 0:7 - 1:0       terminator: terminator
 0:7 - 1:0         newline
 0:7 - 0:8           `\n`
@@ -1151,10 +1233,12 @@ a continuation separates two numbers
 0:0 - 1:1           expr
 0:0 - 1:1             non_unary_expr
 0:0 - 0:1               left: non_unary_expr
-0:0 - 0:1                 number `1`
+0:0 - 0:1                 number
+0:0 - 0:1                   integer: number_digits `1`
 0:1 - 0:2               "\\"
 1:0 - 1:1               right: non_unary_expr
-1:0 - 1:1                 number `2`
+1:0 - 1:1                 number
+1:0 - 1:1                   integer: number_digits `2`
 1:1 - 2:0       terminator: terminator
 1:1 - 2:0         newline
 1:1 - 1:2           `\n`

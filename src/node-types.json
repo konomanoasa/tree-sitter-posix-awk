@@ -1219,6 +1219,64 @@
     }
   },
   {
+    "type": "number",
+    "named": true,
+    "fields": {
+      "exponent_digits": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "number_digits",
+            "named": true
+          }
+        ]
+      },
+      "fraction": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "number_digits",
+            "named": true
+          }
+        ]
+      },
+      "integer": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "number_digits",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "decimal_point",
+          "named": true
+        },
+        {
+          "type": "exponent_marker",
+          "named": true
+        },
+        {
+          "type": "exponent_sign",
+          "named": true
+        },
+        {
+          "type": "literal_suffix",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "one_char_or_coll_elem_ere",
     "named": true,
     "fields": {},
@@ -2487,6 +2545,10 @@
     "named": true
   },
   {
+    "type": "decimal_point",
+    "named": true
+  },
+  {
     "type": "delete_keyword",
     "named": true
   },
@@ -2519,6 +2581,14 @@
     "named": true
   },
   {
+    "type": "exponent_marker",
+    "named": true
+  },
+  {
+    "type": "exponent_sign",
+    "named": true
+  },
+  {
     "type": "for_keyword",
     "named": true
   },
@@ -2540,6 +2610,10 @@
   },
   {
     "type": "le",
+    "named": true
+  },
+  {
+    "type": "literal_suffix",
     "named": true
   },
   {
@@ -2575,7 +2649,7 @@
     "named": true
   },
   {
-    "type": "number",
+    "type": "number_digits",
     "named": true
   },
   {

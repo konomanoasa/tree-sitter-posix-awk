@@ -1601,8 +1601,175 @@
       "value": "[A-Za-z_][A-Za-z0-9_]*"
     },
     "number": {
-      "type": "PATTERN",
-      "value": "(([0-9]+[.][0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?|[0-9]+[eE][+-]?[0-9]+)[fFlL]?|[0-9]+"
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_number_boundary"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
+                  "name": "integer",
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_number_integer"
+                    },
+                    "named": true,
+                    "value": "number_digits"
+                  }
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "ALIAS",
+                          "content": {
+                            "type": "SYMBOL",
+                            "name": "_number_point"
+                          },
+                          "named": true,
+                          "value": "decimal_point"
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "FIELD",
+                              "name": "fraction",
+                              "content": {
+                                "type": "ALIAS",
+                                "content": {
+                                  "type": "SYMBOL",
+                                  "name": "_number_fraction"
+                                },
+                                "named": true,
+                                "value": "number_digits"
+                              }
+                            },
+                            {
+                              "type": "BLANK"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_number_point"
+                  },
+                  "named": true,
+                  "value": "decimal_point"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "fraction",
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_number_fraction"
+                    },
+                    "named": true,
+                    "value": "number_digits"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_number_marker"
+                  },
+                  "named": true,
+                  "value": "exponent_marker"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_number_sign"
+                      },
+                      "named": true,
+                      "value": "exponent_sign"
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                },
+                {
+                  "type": "FIELD",
+                  "name": "exponent_digits",
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_number_exponent"
+                    },
+                    "named": true,
+                    "value": "number_digits"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_number_suffix"
+              },
+              "named": true,
+              "value": "literal_suffix"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        }
+      ]
     },
     "string": {
       "type": "SEQ",
@@ -2400,13 +2567,6 @@
           "name": "_ere_close_brace"
         }
       ]
-    },
-    "duplication_count": {
-      "type": "IMMEDIATE_TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "[0-9]+"
-      }
     },
     "bracket_expression": {
       "type": "SEQ",
@@ -10883,6 +11043,42 @@
     {
       "type": "SYMBOL",
       "name": "_error_sentinel"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_boundary"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_integer"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_point"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_fraction"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_marker"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_sign"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_exponent"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_suffix"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "duplication_count"
     }
   ],
   "inline": [

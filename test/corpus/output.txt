@@ -1070,7 +1070,7 @@ BEGIN {
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number))))))))
+                                (number (number_digits)))))))))
                   (output_redirection
                     (expr
                       (non_unary_expr
@@ -1114,13 +1114,13 @@ BEGIN {
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number))))))
+                                (number (number_digits)))))))
                       (print_expr
                         (non_unary_print_expr
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number))))))))
+                                (number (number_digits)))))))))
                   (output_redirection
                     (append)
                     (expr
@@ -1213,7 +1213,7 @@ output redirections keep the postfix field update ownership
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number))))
+                                (number (number_digits)))))
                           (incr)))))
                   (output_redirection
                     (append)
@@ -1255,7 +1255,7 @@ output redirections keep the postfix field update ownership
                           (lvalue
                             (expr
                               (non_unary_expr
-                                (number))))
+                                (number (number_digits)))))
                           (incr)))))
                   (output_redirection
                     (expr
@@ -1264,7 +1264,7 @@ output redirections keep the postfix field update ownership
                           (name))
                         (expr
                           (non_unary_expr
-                            (number)))))))))
+                            (number (number_digits))))))))))
             (newline)))))
     (terminator
       (newline))))

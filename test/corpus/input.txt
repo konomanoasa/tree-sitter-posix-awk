@@ -103,7 +103,7 @@ BEGIN {
                           (expr_list
                             (expr
                               (non_unary_expr
-                                (number))))))
+                                (number (number_digits)))))))
                       (expr
                         (non_unary_expr
                           (non_unary_expr
@@ -845,7 +845,7 @@ a printed redirected getline field accepts an update after its unary source
                                     (unary_expr
                                       (expr
                                         (non_unary_expr
-                                          (number)))))))))
+                                          (number (number_digits))))))))))
                           (incr))))))))))))
     (terminator
       (newline))))
@@ -942,7 +942,7 @@ comparison follows an additive getline source
                             (name))))))
                   (expr
                     (non_unary_expr
-                      (number))))))))))))
+                      (number (number_digits)))))))))))))
 
 ==================
 a field takes a postfix update before a concatenated name
@@ -1041,7 +1041,7 @@ assignment applies to a field after its additive getline source
                                 (string_content))))))))
                   (expr
                     (non_unary_expr
-                      (number)))))))
+                      (number (number_digits))))))))
           (newline))
         (terminated_statement
           (terminatable_statement
@@ -1063,7 +1063,7 @@ assignment applies to a field after its additive getline source
                   (add_assign)
                   (expr
                     (non_unary_expr
-                      (number)))))))
+                      (number (number_digits))))))))
           (newline))))))
 
 ==================
@@ -1215,7 +1215,7 @@ getline lookahead retains the first target before a nested prefix-updated field
                               (getline_keyword))
                             (expr
                               (non_unary_expr
-                                (number)))))))
+                                (number (number_digits))))))))
                     (incr)))))))))))
 
 ==================
@@ -1299,7 +1299,7 @@ getline source ownership moves out of unary and prefix operands for a field upda
                                           (getline_keyword)))))))))
                           (expr
                             (non_unary_expr
-                              (number)))))))
+                              (number (number_digits))))))))
                   (incr)))))
           (newline))
         (terminated_statement
@@ -1351,7 +1351,7 @@ getline source ownership moves out of unary and prefix operands for a field upda
                                             (getline_keyword))))))))))
                           (expr
                             (non_unary_expr
-                              (number)))))))
+                              (number (number_digits))))))))
                   (incr)))))
           (newline))))))
 
@@ -1392,7 +1392,7 @@ getline source ownership stays inside unary and prefix operands when complete
                                           (getline_keyword))
                                         (expr
                                           (non_unary_expr
-                                            (number))))))))))))))))))
+                                            (number (number_digits)))))))))))))))))))
           (newline))
         (terminated_statement
           (terminatable_statement
@@ -1442,7 +1442,7 @@ getline source ownership stays inside unary and prefix operands when complete
                                             (getline_keyword))
                                           (expr
                                             (non_unary_expr
-                                              (number)))))))))))))))))))
+                                              (number (number_digits))))))))))))))))))))
           (newline))))))
 
 ==================
@@ -1533,7 +1533,7 @@ a field getline in a unary operand of a field getline target keeps its field rea
                                                 (getline_keyword))
                                               (expr
                                                 (non_unary_expr
-                                                  (number)))))))))))))))))))))
+                                                  (number (number_digits))))))))))))))))))))))
           (newline))))))
 
 ==================
@@ -1760,7 +1760,7 @@ file input stops before concatenation and includes additive operators
                               (string_content)))
                           (expr
                             (non_unary_expr
-                              (number))))))))))
+                              (number (number_digits)))))))))))
             (newline))
           (terminated_statement
             (terminatable_statement
@@ -1825,7 +1825,7 @@ source relocation crosses multiple getline targets before a field update
                                                           (getline_keyword))))))))))))))))
                             (expr
                               (non_unary_expr
-                                (number)))))))
+                                (number (number_digits))))))))
                     (incr)))))))))
     (terminator
       (newline))))
@@ -1928,7 +1928,7 @@ nested sources retain the earlier targets before the final outer source
                                                                                                     (getline_keyword)))))))))))))))))))))))))))))))))))))
                             (expr
                               (non_unary_expr
-                                (number)))))))
+                                (number (number_digits))))))))
                     (incr)))))))))
     (terminator
       (newline))))
@@ -2012,7 +2012,8 @@ numeric boundaries in getline lookahead: { getline $1f++ }
 0:10 - 0:11                             "$"
 0:11 - 0:12                             operand: expr
 0:11 - 0:12                               non_unary_expr
-0:11 - 0:12                                 number `1`
+0:11 - 0:12                                 number
+0:11 - 0:12                                   integer: number_digits `1`
 0:12 - 0:15                     right: non_unary_expr
 0:12 - 0:13                       operand: lvalue
 0:12 - 0:13                         name `f`
@@ -2051,7 +2052,8 @@ numeric boundaries in getline lookahead: { getline $1e++ }
 0:10 - 0:11                             "$"
 0:11 - 0:12                             operand: expr
 0:11 - 0:12                               non_unary_expr
-0:11 - 0:12                                 number `1`
+0:11 - 0:12                                 number
+0:11 - 0:12                                   integer: number_digits `1`
 0:12 - 0:15                     right: non_unary_expr
 0:12 - 0:13                       operand: lvalue
 0:12 - 0:13                         name `e`
@@ -2083,7 +2085,11 @@ numeric boundaries in getline lookahead: { getline $1.0ff++ }
 0:10 - 0:11                             "$"
 0:11 - 0:15                             operand: expr
 0:11 - 0:15                               non_unary_expr
-0:11 - 0:15                                 number `1.0f`
+0:11 - 0:15                                 number
+0:11 - 0:12                                   integer: number_digits `1`
+0:12 - 0:13                                   decimal_point `.`
+0:13 - 0:14                                   fraction: number_digits `0`
+0:14 - 0:15                                   literal_suffix `f`
 0:15 - 0:18                     right: non_unary_expr
 0:15 - 0:16                       operand: lvalue
 0:15 - 0:16                         name `f`
@@ -2120,7 +2126,10 @@ numeric boundaries before a glued getline: { x = 1e3getline < "f" }
 0:6  - 0:22                     right: expr
 0:6  - 0:22                       non_unary_expr
 0:6  - 0:9                          left: non_unary_expr
-0:6  - 0:9                            number `1e3`
+0:6  - 0:9                            number
+0:6  - 0:7                              integer: number_digits `1`
+0:7  - 0:8                              exponent_marker `e`
+0:8  - 0:9                              exponent_digits: number_digits `3`
 0:9  - 0:22                         right: non_unary_expr
 0:9  - 0:22                           non_unary_input_function
 0:9  - 0:16                             get: simple_get
@@ -2173,7 +2182,8 @@ nested getline retains its outer source across 1
 0:21 - 0:29                                   source: expr
 0:21 - 0:29                                     non_unary_expr
 0:21 - 0:22                                       left: non_unary_expr
-0:21 - 0:22                                         number `1`
+0:21 - 0:22                                         number
+0:21 - 0:22                                           integer: number_digits `1`
 0:23 - 0:24                                       "+"
 0:25 - 0:29                                       right: expr
 0:25 - 0:29                                         non_unary_expr
@@ -2187,11 +2197,13 @@ nested getline retains its outer source across 1
 0:30 - 0:31                         "<"
 0:32 - 0:33                         source: expr
 0:32 - 0:33                           non_unary_expr
-0:32 - 0:33                             number `1`
+0:32 - 0:33                             number
+0:32 - 0:33                               integer: number_digits `1`
 0:34 - 0:35                     "<"
 0:36 - 0:37                     right: expr
 0:36 - 0:37                       non_unary_expr
-0:36 - 0:37                         number `2`
+0:36 - 0:37                         number
+0:36 - 0:37                           integer: number_digits `2`
 0:38 - 0:39         "}"
 
 ==================
@@ -2245,11 +2257,13 @@ nested getline retains its outer source across (z)
 0:32 - 0:33                         "<"
 0:34 - 0:35                         source: expr
 0:34 - 0:35                           non_unary_expr
-0:34 - 0:35                             number `1`
+0:34 - 0:35                             number
+0:34 - 0:35                               integer: number_digits `1`
 0:36 - 0:37                     "<"
 0:38 - 0:39                     right: expr
 0:38 - 0:39                       non_unary_expr
-0:38 - 0:39                         number `2`
+0:38 - 0:39                         number
+0:38 - 0:39                           integer: number_digits `2`
 0:40 - 0:41         "}"
 
 ==================
@@ -2305,11 +2319,13 @@ nested getline retains its outer source across f(z)
 0:33 - 0:34                         "<"
 0:35 - 0:36                         source: expr
 0:35 - 0:36                           non_unary_expr
-0:35 - 0:36                             number `1`
+0:35 - 0:36                             number
+0:35 - 0:36                               integer: number_digits `1`
 0:37 - 0:38                     "<"
 0:39 - 0:40                     right: expr
 0:39 - 0:40                       non_unary_expr
-0:39 - 0:40                         number `2`
+0:39 - 0:40                         number
+0:39 - 0:40                           integer: number_digits `2`
 0:41 - 0:42         "}"
 
 ==================
@@ -2366,11 +2382,13 @@ nested getline retains its outer source across a[z]
 0:33 - 0:34                         "<"
 0:35 - 0:36                         source: expr
 0:35 - 0:36                           non_unary_expr
-0:35 - 0:36                             number `1`
+0:35 - 0:36                             number
+0:35 - 0:36                               integer: number_digits `1`
 0:37 - 0:38                     "<"
 0:39 - 0:40                     right: expr
 0:39 - 0:40                       non_unary_expr
-0:39 - 0:40                         number `2`
+0:39 - 0:40                         number
+0:39 - 0:40                           integer: number_digits `2`
 0:41 - 0:42         "}"
 
 ==================
@@ -2576,7 +2594,8 @@ redirected getline field update retains its source in { print $getline < -1 ++ }
 0:19 - 0:20                                         "-"
 0:20 - 0:21                                         operand: expr
 0:20 - 0:21                                           non_unary_expr
-0:20 - 0:21                                             number `1`
+0:20 - 0:21                                             number
+0:20 - 0:21                                               integer: number_digits `1`
 0:22 - 0:24                             operator: incr `++`
 0:25 - 0:26           "}"
 0:26 - 1:0        terminator: terminator
@@ -3088,7 +3107,8 @@ getline source lookahead selects the first viable target in getline $getline < 1
 0:19 - 0:20                                     "<"
 0:21 - 0:22                                     source: expr
 0:21 - 0:22                                       non_unary_expr
-0:21 - 0:22                                         number `1`
+0:21 - 0:22                                         number
+0:21 - 0:22                                           integer: number_digits `1`
 0:22 - 0:25                       right: non_unary_expr
 0:22 - 0:23                         operand: lvalue
 0:22 - 0:23                           name `e`
@@ -3144,7 +3164,8 @@ getline source lookahead selects the first viable target in getline x++ $getline
 0:32 - 0:33                                 "<"
 0:34 - 0:35                                 source: expr
 0:34 - 0:35                                   non_unary_expr
-0:34 - 0:35                                     number `1`
+0:34 - 0:35                                     number
+0:34 - 0:35                                       integer: number_digits `1`
 0:36 - 0:38                         operator: incr `++`
 0:39 - 0:40           "}"
 0:40 - 1:0        terminator: terminator
@@ -3203,12 +3224,14 @@ getline source lookahead selects the first viable target in getline $getline < (
 0:32 - 0:33                                                         "<"
 0:34 - 0:35                                                         source: expr
 0:34 - 0:35                                                           non_unary_expr
-0:34 - 0:35                                                             number `1`
+0:34 - 0:35                                                             number
+0:34 - 0:35                                                               integer: number_digits `1`
 0:36 - 0:38                                               operator: in_keyword `in`
 0:39 - 0:40                                               right: name `a`
 0:40 - 0:41                                           ")"
 0:42 - 0:43                                         right: non_unary_expr
-0:42 - 0:43                                           number `1`
+0:42 - 0:43                                           number
+0:42 - 0:43                                             integer: number_digits `1`
 0:43 - 0:44                                     ")"
 0:44 - 0:46                         operator: incr `++`
 0:47 - 0:48           "}"
@@ -4059,7 +4082,8 @@ getline targets and updates keep their owners in { $getline $-getline < 1 ++ }
 0:21 - 0:22                             "<"
 0:23 - 0:24                             source: expr
 0:23 - 0:24                               non_unary_expr
-0:23 - 0:24                                 number `1`
+0:23 - 0:24                                 number
+0:23 - 0:24                                   integer: number_digits `1`
 0:25 - 0:27                     operator: incr `++`
 0:28 - 0:29         "}"
 
@@ -4145,7 +4169,8 @@ getline targets and updates keep their owners in { $getline $--$getline < 1 ++ }
 0:23 - 0:24                             "<"
 0:25 - 0:26                             source: expr
 0:25 - 0:26                               non_unary_expr
-0:25 - 0:26                                 number `1`
+0:25 - 0:26                                 number
+0:25 - 0:26                                   integer: number_digits `1`
 0:27 - 0:29                     operator: incr `++`
 0:30 - 0:31         "}"
 
@@ -4350,7 +4375,7 @@ a pipe stays in the right operand of logical or
 
 ------------------
 
-(program (item_list item: (item action: (action body: (unterminated_statement_list (unterminated_statement statement: (terminatable_statement (simple_statement (expr (non_unary_expr left: (non_unary_expr (number)) operator: (or) right: (expr (non_unary_expr (non_unary_input_function source: (non_unary_expr (lvalue (name))) get: (simple_get (getline_keyword) target: (lvalue (name)))))))))))))) terminator: (terminator (newline))))
+(program (item_list item: (item action: (action body: (unterminated_statement_list (unterminated_statement statement: (terminatable_statement (simple_statement (expr (non_unary_expr left: (non_unary_expr (number integer: (number_digits))) operator: (or) right: (expr (non_unary_expr (non_unary_input_function source: (non_unary_expr (lvalue (name))) get: (simple_get (getline_keyword) target: (lvalue (name)))))))))))))) terminator: (terminator (newline))))
 
 ==================
 a pipe stays in the right operand of logical and
@@ -4359,7 +4384,7 @@ a pipe stays in the right operand of logical and
 
 ------------------
 
-(program (item_list item: (item action: (action body: (unterminated_statement_list (unterminated_statement statement: (terminatable_statement (simple_statement (expr (non_unary_expr left: (non_unary_expr (number)) operator: (and) right: (expr (non_unary_expr (non_unary_input_function source: (non_unary_expr (lvalue (name))) get: (simple_get (getline_keyword) target: (lvalue (name)))))))))))))) terminator: (terminator (newline))))
+(program (item_list item: (item action: (action body: (unterminated_statement_list (unterminated_statement statement: (terminatable_statement (simple_statement (expr (non_unary_expr left: (non_unary_expr (number integer: (number_digits))) operator: (and) right: (expr (non_unary_expr (non_unary_input_function source: (non_unary_expr (lvalue (name))) get: (simple_get (getline_keyword) target: (lvalue (name)))))))))))))) terminator: (terminator (newline))))
 
 ==================
 a pipe binds within the right operand of a comparison

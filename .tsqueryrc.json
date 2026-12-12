@@ -1,5 +1,8 @@
 {
   "parser_install_directories": ["parsers"],
+  "parser_aliases": {
+    "posix-awk": "posix_awk"
+  },
   "valid_captures": {
     "highlights": {
       "attribute": "Annotations",
@@ -183,8 +186,5 @@
       ],
       "not": true
     }
-  },
-  "parser_aliases": {
-    "posix-awk": "posix_awk"
   }
 }

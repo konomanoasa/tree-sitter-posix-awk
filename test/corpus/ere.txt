@@ -92,7 +92,7 @@ BEGIN {
       (newline))))
 
 ==================
-Initial closers and hyphens can start ordered ranges
+Initial closers and hyphens can start ranges
 ==================
 BEGIN { print /[]-a][---]/ }
 
@@ -191,7 +191,7 @@ BEGIN { print /\)\}\]/ }
 Range expressions end at a hyphen anywhere in the list
 ==================
 
-BEGIN { print /[%--@][%---][^--@]/ }
+BEGIN { print /[]--@][a---][^--@]/ }
 
 ---
 
@@ -280,7 +280,7 @@ A continuation follows a complete static ERE
 0:1 - 0:2                   expression: extended_reg_exp
 0:1 - 0:2                     ere_branch
 0:1 - 0:2                       ere_expression
-0:1 - 0:2                         one_char_or_coll_elem_ere
+0:1 - 0:2                         operand: one_char_or_coll_elem_ere
 0:1 - 0:2                           ordinary_character `a`
 0:2 - 0:3                   "/"
 0:3 - 0:4               "\\"
@@ -292,7 +292,7 @@ A continuation follows a complete static ERE
 1:4 - 1:5                     expression: extended_reg_exp
 1:4 - 1:5                       ere_branch
 1:4 - 1:5                         ere_expression
-1:4 - 1:5                           one_char_or_coll_elem_ere
+1:4 - 1:5                           operand: one_char_or_coll_elem_ere
 1:4 - 1:5                             ordinary_character `b`
 1:5 - 1:6                     "/"
 1:6 - 2:0       terminator: terminator
@@ -314,7 +314,7 @@ Octal byte sequences keep independent source elements around a range
             expression: (extended_reg_exp
               (ere_branch
                 (ere_expression
-                  (one_char_or_coll_elem_ere
+                  operand: (one_char_or_coll_elem_ere
                     (bracket_expression
                       (matching_list
                         (bracket_list
@@ -327,10 +327,10 @@ Octal byte sequences keep independent source elements around a range
                             (expression_term
                               (range_expression
                                 (start_range
-                                  (end_range
+                                  start: (end_range
                                     (collating_element
                                       (escape_sequence))))
-                                (end_range
+                                end: (end_range
                                   (collating_element
                                     (escape_sequence)))))
                             (expression_term
@@ -425,7 +425,7 @@ An ERE class name retains trailing digits
 0:1  - 0:10               expression: extended_reg_exp
 0:1  - 0:10                 ere_branch
 0:1  - 0:10                   ere_expression
-0:1  - 0:10                     one_char_or_coll_elem_ere
+0:1  - 0:10                     operand: one_char_or_coll_elem_ere
 0:1  - 0:10                       bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:9                          matching_list
@@ -472,7 +472,7 @@ A token-boundary continuation preserves closed ERE and operator
 0:9  - 0:10                                 expression: extended_reg_exp
 0:9  - 0:10                                   ere_branch
 0:9  - 0:10                                     ere_expression
-0:9  - 0:10                                       one_char_or_coll_elem_ere
+0:9  - 0:10                                       operand: one_char_or_coll_elem_ere
 0:9  - 0:10                                         ordinary_character `a`
 0:10 - 0:11                                 "/"
 0:11 - 0:12                             "\\"
@@ -505,7 +505,7 @@ Raw compound punctuation spaces and Unicode share one payload leaf
 0:1  - 0:15                 expression: extended_reg_exp
 0:1  - 0:15                   ere_branch
 0:1  - 0:15                     ere_expression
-0:1  - 0:15                       one_char_or_coll_elem_ere
+0:1  - 0:15                       operand: one_char_or_coll_elem_ere
 0:1  - 0:15                         bracket_expression
 0:1  - 0:2                            "["
 0:2  - 0:14                           matching_list
@@ -545,7 +545,7 @@ A leading hyphen is a named endpoint before range and list hyphens
 0:1 - 0:8                 expression: extended_reg_exp
 0:1 - 0:8                   ere_branch
 0:1 - 0:8                     ere_expression
-0:1 - 0:8                       one_char_or_coll_elem_ere
+0:1 - 0:8                       operand: one_char_or_coll_elem_ere
 0:1 - 0:8                         bracket_expression
 0:1 - 0:2                           "["
 0:2 - 0:7                           matching_list
@@ -554,10 +554,10 @@ A leading hyphen is a named endpoint before range and list hyphens
 0:2 - 0:5                                 expression_term
 0:2 - 0:5                                   range_expression
 0:2 - 0:4                                     start_range
-0:2 - 0:3                                       end_range
+0:2 - 0:3                                       start: end_range
 0:2 - 0:3                                         collating_element_single `-`
 0:3 - 0:4                                       "-"
-0:4 - 0:5                                     end_range
+0:4 - 0:5                                     end: end_range
 0:4 - 0:5                                       collating_element_single `a`
 0:5 - 0:6                                 expression_term
 0:5 - 0:6                                   single_expression
@@ -920,42 +920,10 @@ BEGIN { print /[[:alpha
 ---
 
 ==================
-A range from a leading closer to a hyphen is reversed
-:error
-==================
-/[]--]/
-
----
-
-==================
-A range from a letter to a hyphen is reversed
-:error
-==================
-/[a---]/
-
----
-
-==================
-A reversed octal range is rejected
-:error
-==================
-/[\172-\141]/
-
----
-
-==================
-A reversed Unicode range is rejected
-:error
-==================
-/[ê-é]/
-
----
-
-==================
 Alternation, grouping, anchors, and repetitions follow ERE hierarchy
 ==================
 
-BEGIN { print /^a.(b|c)*?d+?e??f{2}?g{3,}?h{4,5}?$/ }
+BEGIN { print /^a.(b|c)*?d+?e??f{2}?g{3,}?h{2,1}?$/ }
 
 ---
 
@@ -1108,7 +1076,7 @@ Nested empty group
 0:1 - 0:5                 ere_branch
 0:1 - 0:5                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:4                     expression: extended_reg_exp
+0:2 - 0:4                     body: extended_reg_exp
 0:2 - 0:4                       ere_branch
 0:2 - 0:4                         ere_expression
 0:2 - 0:3                           "("
@@ -1133,13 +1101,13 @@ Concatenated empty group
 0:1 - 0:5               expression: extended_reg_exp
 0:1 - 0:5                 ere_branch
 0:1 - 0:2                   ere_expression
-0:1 - 0:2                     one_char_or_coll_elem_ere
+0:1 - 0:2                     operand: one_char_or_coll_elem_ere
 0:1 - 0:2                       ordinary_character `a`
 0:2 - 0:4                   ere_expression
 0:2 - 0:3                     "("
 0:3 - 0:4                     ")"
 0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                     operand: one_char_or_coll_elem_ere
 0:4 - 0:5                       ordinary_character `b`
 0:5 - 0:6               "/"
 
@@ -1165,7 +1133,7 @@ Left alternation empty group
 0:3 - 0:4                 "|"
 0:4 - 0:5                 ere_branch
 0:4 - 0:5                   ere_expression
-0:4 - 0:5                     one_char_or_coll_elem_ere
+0:4 - 0:5                     operand: one_char_or_coll_elem_ere
 0:4 - 0:5                       ordinary_character `a`
 0:5 - 0:6               "/"
 
@@ -1187,10 +1155,10 @@ Right alternation empty group
 0:1 - 0:7                 ere_branch
 0:1 - 0:7                   ere_expression
 0:1 - 0:2                     "("
-0:2 - 0:6                     expression: extended_reg_exp
+0:2 - 0:6                     body: extended_reg_exp
 0:2 - 0:3                       ere_branch
 0:2 - 0:3                         ere_expression
-0:2 - 0:3                           one_char_or_coll_elem_ere
+0:2 - 0:3                           operand: one_char_or_coll_elem_ere
 0:2 - 0:3                             ordinary_character `a`
 0:3 - 0:4                       "|"
 0:4 - 0:6                       ere_branch
@@ -1220,7 +1188,7 @@ Empty group before a literal closer
 0:1 - 0:2                     "("
 0:2 - 0:3                     ")"
 0:3 - 0:4                   ere_expression
-0:3 - 0:4                     one_char_or_coll_elem_ere
+0:3 - 0:4                     operand: one_char_or_coll_elem_ere
 0:3 - 0:4                       ordinary_character `)`
 0:4 - 0:5               "/"
 
@@ -1343,13 +1311,6 @@ A continued closing parenthesis cannot supply a nested ERE branch
 )b)\
 )/
 
----
-
-==================
-A group interval rejects reversed bounds
-:error
-==================
-/(ab){2,1}/
 ---
 
 ==================
@@ -1594,7 +1555,7 @@ An ERE escape after its opening slash is not a continuation
 0:9  - 0:11                               expression: extended_reg_exp
 0:9  - 0:11                                 ere_branch
 0:9  - 0:11                                   ere_expression
-0:9  - 0:11                                     one_char_or_coll_elem_ere
+0:9  - 0:11                                     operand: one_char_or_coll_elem_ere
 0:9  - 0:11                                       escape_sequence `\\=`
 0:11 - 0:12                               "/"
 0:12 - 0:13                         ","
@@ -1605,14 +1566,14 @@ An ERE escape after its opening slash is not a continuation
 0:15 - 0:19                               expression: extended_reg_exp
 0:15 - 0:19                                 ere_branch
 0:15 - 0:17                                   ere_expression
-0:15 - 0:17                                     one_char_or_coll_elem_ere
+0:15 - 0:17                                     operand: one_char_or_coll_elem_ere
 0:15 - 0:17                                       ordinary_character
 0:15 - 0:17                                         escape: escape_sequence `\\f`
 0:17 - 0:18                                   ere_expression
-0:17 - 0:18                                     one_char_or_coll_elem_ere
+0:17 - 0:18                                     operand: one_char_or_coll_elem_ere
 0:17 - 0:18                                       ordinary_character `o`
 0:18 - 0:19                                   ere_expression
-0:18 - 0:19                                     one_char_or_coll_elem_ere
+0:18 - 0:19                                     operand: one_char_or_coll_elem_ere
 0:18 - 0:19                                       ordinary_character `o`
 0:19 - 0:20                               "/"
 0:21 - 0:22           "}"
@@ -1639,48 +1600,48 @@ Ordinary characters and complete escapes retain their source ranges
 0:1  - 0:25                 expression: extended_reg_exp
 0:1  - 0:25                   ere_branch
 0:1  - 0:2                      ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                        operand: one_char_or_coll_elem_ere
 0:1  - 0:2                          ordinary_character `a`
 0:2  - 0:3                      ere_expression
-0:2  - 0:3                        one_char_or_coll_elem_ere
+0:2  - 0:3                        operand: one_char_or_coll_elem_ere
 0:2  - 0:3                          ordinary_character ` `
 0:3  - 0:5                      ere_expression
-0:3  - 0:5                        one_char_or_coll_elem_ere
+0:3  - 0:5                        operand: one_char_or_coll_elem_ere
 0:3  - 0:5                          ordinary_character `é`
 0:5  - 0:6                      ere_expression
-0:5  - 0:6                        one_char_or_coll_elem_ere
+0:5  - 0:6                        operand: one_char_or_coll_elem_ere
 0:5  - 0:6                          ordinary_character `)`
 0:6  - 0:7                      ere_expression
-0:6  - 0:7                        one_char_or_coll_elem_ere
+0:6  - 0:7                        operand: one_char_or_coll_elem_ere
 0:6  - 0:7                          ordinary_character `}`
 0:7  - 0:8                      ere_expression
-0:7  - 0:8                        one_char_or_coll_elem_ere
+0:7  - 0:8                        operand: one_char_or_coll_elem_ere
 0:7  - 0:8                          "."
 0:8  - 0:10                     ere_expression
-0:8  - 0:10                       one_char_or_coll_elem_ere
+0:8  - 0:10                       operand: one_char_or_coll_elem_ere
 0:8  - 0:10                         ordinary_character
 0:8  - 0:10                           escape: escape_sequence `\\n`
 0:10 - 0:12                     ere_expression
-0:10 - 0:12                       one_char_or_coll_elem_ere
+0:10 - 0:12                       operand: one_char_or_coll_elem_ere
 0:10 - 0:12                         ordinary_character
 0:10 - 0:12                           escape: escaped_delimiter `\\/`
 0:12 - 0:14                     ere_expression
-0:12 - 0:14                       one_char_or_coll_elem_ere
+0:12 - 0:14                       operand: one_char_or_coll_elem_ere
 0:12 - 0:14                         quoted_character `\\\\`
 0:14 - 0:18                     ere_expression
-0:14 - 0:18                       one_char_or_coll_elem_ere
+0:14 - 0:18                       operand: one_char_or_coll_elem_ere
 0:14 - 0:18                         escape_sequence `\\141`
 0:18 - 0:20                     ere_expression
-0:18 - 0:20                       one_char_or_coll_elem_ere
+0:18 - 0:20                       operand: one_char_or_coll_elem_ere
 0:18 - 0:20                         escape_sequence `\\q`
 0:20 - 0:25                     ere_expression
 0:20 - 0:21                       "("
-0:21 - 0:24                       expression: extended_reg_exp
+0:21 - 0:24                       body: extended_reg_exp
 0:21 - 0:24                         ere_branch
 0:21 - 0:24                           ere_expression
-0:21 - 0:22                             one_char_or_coll_elem_ere
+0:21 - 0:22                             operand: one_char_or_coll_elem_ere
 0:21 - 0:22                               ordinary_character `a`
-0:22 - 0:24                             ere_dupl_symbol
+0:22 - 0:24                             quantifier: ere_dupl_symbol
 0:22 - 0:23                               "*"
 0:23 - 0:24                               modifier: repetition_modifier `?`
 0:24 - 0:25                       ")"
@@ -1708,13 +1669,13 @@ A blank before an escape remains content in every literal position
 0:1  - 0:18                 expression: extended_reg_exp
 0:1  - 0:18                   ere_branch
 0:1  - 0:2                      ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                        operand: one_char_or_coll_elem_ere
 0:1  - 0:2                          ordinary_character ` `
 0:2  - 0:4                      ere_expression
-0:2  - 0:4                        one_char_or_coll_elem_ere
+0:2  - 0:4                        operand: one_char_or_coll_elem_ere
 0:2  - 0:4                          quoted_character `\\.`
 0:4  - 0:9                      ere_expression
-0:4  - 0:9                        one_char_or_coll_elem_ere
+0:4  - 0:9                        operand: one_char_or_coll_elem_ere
 0:4  - 0:9                          bracket_expression
 0:4  - 0:5                            "["
 0:5  - 0:8                            matching_list
@@ -1731,7 +1692,7 @@ A blank before an escape remains content in every literal position
 0:6  - 0:8                                          escape_sequence `\\]`
 0:8  - 0:9                            "]"
 0:9  - 0:18                     ere_expression
-0:9  - 0:18                       one_char_or_coll_elem_ere
+0:9  - 0:18                       operand: one_char_or_coll_elem_ere
 0:9  - 0:18                         bracket_expression
 0:9  - 0:10                           "["
 0:10 - 0:17                           matching_list
@@ -1811,6 +1772,50 @@ A blank after an ERE class name cannot expose a backslash as a continuation
 /[[:alpha \:]]/
 
 ---
+
+==================
+Reversed ranges retain literal and escaped endpoints in source order
+==================
+/[z-aê-é\172-\141]/
+---
+
+(program
+  (item
+    pattern: (normal_pattern
+      (expr
+        (non_unary_expr
+          (ere
+            expression: (extended_reg_exp
+              (ere_branch
+                (ere_expression
+                  operand: (one_char_or_coll_elem_ere
+                    (bracket_expression
+                      (matching_list
+                        (bracket_list
+                          (follow_list
+                            (expression_term
+                              (range_expression
+                                (start_range
+                                  start: (end_range
+                                    (collating_element_single)))
+                                end: (end_range
+                                  (collating_element_single))))
+                            (expression_term
+                              (range_expression
+                                (start_range
+                                  start: (end_range
+                                    (collating_element_single)))
+                                end: (end_range
+                                  (collating_element_single))))
+                            (expression_term
+                              (range_expression
+                                (start_range
+                                  start: (end_range
+                                    (collating_element
+                                      (escape_sequence))))
+                                end: (end_range
+                                  (collating_element
+                                    (escape_sequence)))))))))))))))))))
 
 ==================
 Escaped hyphens cannot hide shared range endpoints
@@ -2154,7 +2159,7 @@ An equality closing sequence stays inside a collating symbol
 0:1  - 0:9                expression: extended_reg_exp
 0:1  - 0:9                  ere_branch
 0:1  - 0:9                    ere_expression
-0:1  - 0:9                      one_char_or_coll_elem_ere
+0:1  - 0:9                      operand: one_char_or_coll_elem_ere
 0:1  - 0:9                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:8                          matching_list
@@ -2189,7 +2194,7 @@ A dot closing sequence stays inside an equivalence class
 0:1  - 0:9                expression: extended_reg_exp
 0:1  - 0:9                  ere_branch
 0:1  - 0:9                    ere_expression
-0:1  - 0:9                      one_char_or_coll_elem_ere
+0:1  - 0:9                      operand: one_char_or_coll_elem_ere
 0:1  - 0:9                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:8                          matching_list
@@ -2223,7 +2228,7 @@ A colon closing sequence stays inside a collating symbol
 0:1  - 0:9                expression: extended_reg_exp
 0:1  - 0:9                  ere_branch
 0:1  - 0:9                    ere_expression
-0:1  - 0:9                      one_char_or_coll_elem_ere
+0:1  - 0:9                      operand: one_char_or_coll_elem_ere
 0:1  - 0:9                        bracket_expression
 0:1  - 0:2                          "["
 0:2  - 0:8                          matching_list
@@ -2395,7 +2400,7 @@ Collating forms separate raw fragments from adjacent escapes
 0:1  - 0:34                 expression: extended_reg_exp
 0:1  - 0:34                   ere_branch
 0:1  - 0:34                     ere_expression
-0:1  - 0:34                       one_char_or_coll_elem_ere
+0:1  - 0:34                       operand: one_char_or_coll_elem_ere
 0:1  - 0:34                         bracket_expression
 0:1  - 0:2                            "["
 0:2  - 0:33                           matching_list
@@ -2461,7 +2466,7 @@ Bracket literals distinguish raw brackets and a trailing hyphen
 0:1  - 0:11                 expression: extended_reg_exp
 0:1  - 0:11                   ere_branch
 0:1  - 0:11                     ere_expression
-0:1  - 0:11                       one_char_or_coll_elem_ere
+0:1  - 0:11                       operand: one_char_or_coll_elem_ere
 0:1  - 0:11                         bracket_expression
 0:1  - 0:2                            "["
 0:2  - 0:10                           matching_list
@@ -2573,7 +2578,7 @@ An escaped slash excludes the closing delimiter
 0:1 - 0:3                 expression: extended_reg_exp
 0:1 - 0:3                   ere_branch
 0:1 - 0:3                     ere_expression
-0:1 - 0:3                       one_char_or_coll_elem_ere
+0:1 - 0:3                       operand: one_char_or_coll_elem_ere
 0:1 - 0:3                         ordinary_character
 0:1 - 0:3                           escape: escaped_delimiter `\\/`
 0:3 - 0:4                 "/"
@@ -2600,7 +2605,7 @@ An ERE class name excludes compound delimiters
 0:1  - 0:12                 expression: extended_reg_exp
 0:1  - 0:12                   ere_branch
 0:1  - 0:12                     ere_expression
-0:1  - 0:12                       one_char_or_coll_elem_ere
+0:1  - 0:12                       operand: one_char_or_coll_elem_ere
 0:1  - 0:12                         bracket_expression
 0:1  - 0:2                            "["
 0:2  - 0:11                           matching_list
@@ -2640,7 +2645,7 @@ Empty groups retain delimiters within alternation and repetition
 0:1  - 0:10                   ere_branch
 0:1  - 0:10                     ere_expression
 0:1  - 0:2                        "("
-0:2  - 0:7                        expression: extended_reg_exp
+0:2  - 0:7                        body: extended_reg_exp
 0:2  - 0:4                          ere_branch
 0:2  - 0:4                            ere_expression
 0:2  - 0:3                              "("
@@ -2651,7 +2656,7 @@ Empty groups retain delimiters within alternation and repetition
 0:5  - 0:6                              "("
 0:6  - 0:7                              ")"
 0:7  - 0:8                        ")"
-0:8  - 0:10                       ere_dupl_symbol
+0:8  - 0:10                       quantifier: ere_dupl_symbol
 0:8  - 0:9                          "*"
 0:9  - 0:10                         modifier: repetition_modifier `?`
 0:10 - 0:11                 "/"
@@ -2687,11 +2692,11 @@ An ERE repetition count remains one leaf
 0:1 - 0:6                 expression: extended_reg_exp
 0:1 - 0:6                   ere_branch
 0:1 - 0:6                     ere_expression
-0:1 - 0:2                       one_char_or_coll_elem_ere
+0:1 - 0:2                       operand: one_char_or_coll_elem_ere
 0:1 - 0:2                         ordinary_character `a`
-0:2 - 0:6                       ere_dupl_symbol
+0:2 - 0:6                       quantifier: ere_dupl_symbol
 0:2 - 0:3                         "{"
-0:3 - 0:5                         minimum: duplication_count `12`
+0:3 - 0:5                         count: duplication_count `12`
 0:5 - 0:6                         "}"
 0:6 - 0:7                 "/"
 0:7 - 1:0       terminator: terminator
@@ -2699,10 +2704,10 @@ An ERE repetition count remains one leaf
 0:7 - 0:8           `\n`
 
 ==================
-Interval bounds retain leading zeroes and separate fields
+Reversed interval bounds retain leading zeroes and separate fields
 :cst
 ==================
-/a{0001,02}/
+/a{0002,01}/
 
 ---
 
@@ -2717,13 +2722,13 @@ Interval bounds retain leading zeroes and separate fields
 0:1  - 0:11                 expression: extended_reg_exp
 0:1  - 0:11                   ere_branch
 0:1  - 0:11                     ere_expression
-0:1  - 0:2                        one_char_or_coll_elem_ere
+0:1  - 0:2                        operand: one_char_or_coll_elem_ere
 0:1  - 0:2                          ordinary_character `a`
-0:2  - 0:11                       ere_dupl_symbol
+0:2  - 0:11                       quantifier: ere_dupl_symbol
 0:2  - 0:3                          "{"
-0:3  - 0:7                          minimum: duplication_count `0001`
+0:3  - 0:7                          minimum: duplication_count `0002`
 0:7  - 0:8                          ","
-0:8  - 0:10                         maximum: duplication_count `02`
+0:8  - 0:10                         maximum: duplication_count `01`
 0:10 - 0:11                         "}"
 0:11 - 0:12                 "/"
 0:12 - 1:0        terminator: terminator
@@ -2731,9 +2736,9 @@ Interval bounds retain leading zeroes and separate fields
 0:12 - 0:13           `\n`
 
 ==================
-Interval count boundaries preserve minimum and maximum fields
+Large counts preserve exact bounded and open interval fields
 ==================
-/a{254}b{255}c{0,255}d{255,}/
+/a{256}b{18446744073709551616}(ab){256,1}d{256,}/
 
 ---
 
@@ -2747,25 +2752,31 @@ Interval count boundaries preserve minimum and maximum fields
               expression: (extended_reg_exp
                 (ere_branch
                   (ere_expression
-                    (one_char_or_coll_elem_ere
+                    operand: (one_char_or_coll_elem_ere
                       (ordinary_character))
-                    (ere_dupl_symbol
-                      minimum: (duplication_count)))
+                    quantifier: (ere_dupl_symbol
+                      count: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere
+                    operand: (one_char_or_coll_elem_ere
                       (ordinary_character))
-                    (ere_dupl_symbol
-                      minimum: (duplication_count)))
+                    quantifier: (ere_dupl_symbol
+                      count: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere
-                      (ordinary_character))
-                    (ere_dupl_symbol
+                    body: (extended_reg_exp
+                      (ere_branch
+                        (ere_expression
+                          operand: (one_char_or_coll_elem_ere
+                            (ordinary_character)))
+                        (ere_expression
+                          operand: (one_char_or_coll_elem_ere
+                            (ordinary_character)))))
+                    quantifier: (ere_dupl_symbol
                       minimum: (duplication_count)
                       maximum: (duplication_count)))
                   (ere_expression
-                    (one_char_or_coll_elem_ere
+                    operand: (one_char_or_coll_elem_ere
                       (ordinary_character))
-                    (ere_dupl_symbol
+                    quantifier: (ere_dupl_symbol
                       minimum: (duplication_count))))))))))
     terminator: (terminator
       (newline))))
@@ -2789,16 +2800,16 @@ A missing interval minimum leaves each literal character in place
 0:1 - 0:5                 expression: extended_reg_exp
 0:1 - 0:5                   ere_branch
 0:1 - 0:2                     ere_expression
-0:1 - 0:2                       one_char_or_coll_elem_ere
+0:1 - 0:2                       operand: one_char_or_coll_elem_ere
 0:1 - 0:2                         ordinary_character `{`
 0:2 - 0:3                     ere_expression
-0:2 - 0:3                       one_char_or_coll_elem_ere
+0:2 - 0:3                       operand: one_char_or_coll_elem_ere
 0:2 - 0:3                         ordinary_character `,`
 0:3 - 0:4                     ere_expression
-0:3 - 0:4                       one_char_or_coll_elem_ere
+0:3 - 0:4                       operand: one_char_or_coll_elem_ere
 0:3 - 0:4                         ordinary_character `2`
 0:4 - 0:5                     ere_expression
-0:4 - 0:5                       one_char_or_coll_elem_ere
+0:4 - 0:5                       operand: one_char_or_coll_elem_ere
 0:4 - 0:5                         ordinary_character `}`
 0:5 - 0:6                 "/"
 0:6 - 1:0       terminator: terminator
@@ -2869,66 +2880,38 @@ BEGIN { print /a{1,
 ---
 
 ==================
-An interval rejects a lower bound above its maximum
+An escaped digit commits the interval before a misplaced modifier
 :error
 ==================
-/a{2,1}/
+/a{\8?{10}/
 ---
 
 ==================
-Leading zeroes cannot hide reversed interval bounds
+An octal escape for a non-digit cannot start an interval maximum
 :error
 ==================
-/a{0002,0001}/
+/a{1,\100}/
 ---
 
 ==================
-An interval rejects a shorter maximum despite its larger first digit
+An escaped brace cannot close an open interval
 :error
 ==================
-/a{100,99}/
+/a{1,\}/
 ---
 
 ==================
-An interval rejects a count larger than a machine integer
+An interval cannot contain a second comma
 :error
 ==================
-/a{184467440737095516161,184467440737095516160}/
+/a{2,,1}/
 ---
 
 ==================
-A following repetition modifier cannot repair reversed bounds
+A space cannot separate an interval maximum from the comma
 :error
 ==================
-/a{2,1}?/
----
-
-==================
-An exact interval count cannot exceed 255
-:error
-==================
-/a{256}/
----
-
-==================
-An interval maximum cannot exceed 255
-:error
-==================
-/a{1,256}/
----
-
-==================
-An open interval maximum does not remove the minimum limit
-:error
-==================
-/a{256,}/
----
-
-==================
-Leading zeroes cannot hide a count above the limit
-:error
-==================
-/a{000256}/
+/a{1, 2}/
 ---
 
 ==================

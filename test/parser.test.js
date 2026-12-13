@@ -7,7 +7,6 @@ import {
   contains,
   continuationMarker,
   dirty,
-  excludes,
   matchingLineCount,
 } from "./support/cst.js";
 import {
@@ -20,6 +19,13 @@ import {
   parseSummary,
 } from "./support/parser.js";
 import { normalWorkloads } from "./support/workloads.js";
+
+function excludes(tree, unexpected) {
+  assert.ok(
+    !tree.includes(unexpected),
+    `Expected CST not to contain: ${unexpected}\n${tree}`,
+  );
+}
 
 const longContinuationCount = 16_384;
 const longNumberDigits = 65_536;
@@ -35,125 +41,127 @@ function freshTest(name, source, assertions) {
   });
 }
 
-for (const { name, valid, invalid } of [
-  { name: "ASCII endpoints", valid: "[a-z]", invalid: "[z-a]" },
-  { name: "Unicode endpoints", valid: "[é-ê]", invalid: "[ê-é]" },
+for (const { name, before, after } of [
+  { name: "ASCII endpoints", before: "[a-z]", after: "[z-a]" },
+  { name: "Unicode endpoints", before: "[é-ê]", after: "[ê-é]" },
   {
     name: "octal endpoints",
-    valid: String.raw`[\141-\172]`,
-    invalid: String.raw`[\172-\141]`,
+    before: String.raw`[\141-\172]`,
+    after: String.raw`[\172-\141]`,
   },
   {
     name: "successive octal bytes remain independent",
-    valid: String.raw`[\303\252-\303\251]`,
-    invalid: String.raw`[\303\377-\303\251]`,
+    before: String.raw`[\303\252-\303\251]`,
+    after: String.raw`[\303\377-\303\251]`,
   },
   {
     name: "mixed raw code point and octal byte endpoints",
-    valid: String.raw`[é-\377]`,
-    invalid: String.raw`[ê-\200]`,
+    before: String.raw`[é-\377]`,
+    after: String.raw`[ê-\200]`,
   },
   {
     name: "ascending and descending high bytes",
-    valid: String.raw`[\200-\377]`,
-    invalid: String.raw`[\377-\200]`,
+    before: String.raw`[\200-\377]`,
+    after: String.raw`[\377-\200]`,
   },
   {
     name: "ASCII and high byte endpoints",
-    valid: String.raw`[a-\303]`,
-    invalid: String.raw`[\303-a]`,
+    before: String.raw`[a-\303]`,
+    after: String.raw`[\303-a]`,
   },
   {
     name: "named escapes",
-    valid: String.raw`[\t-\n]`,
-    invalid: String.raw`[\n-\t]`,
+    before: String.raw`[\t-\n]`,
+    after: String.raw`[\n-\t]`,
   },
   {
     name: "octal wraparound",
-    valid: String.raw`[\400-a]`,
-    invalid: String.raw`[a-\400]`,
+    before: String.raw`[\400-a]`,
+    after: String.raw`[a-\400]`,
   },
   {
     name: "quoted versus decoded hyphens",
-    valid: String.raw`[z\-a]`,
-    invalid: String.raw`[z\055a]`,
+    before: String.raw`[z\-a]`,
+    after: String.raw`[z\055a]`,
   },
   {
     name: "decoded bracket delimiters",
-    valid: String.raw`\133a-z\135`,
-    invalid: String.raw`\133z-a\135`,
+    before: String.raw`\133a-z\135`,
+    after: String.raw`\133z-a\135`,
   },
   {
     name: "a decoded closing bracket",
-    valid: String.raw`[a\135z-a]`,
-    invalid: String.raw`[a\134\135z-a]`,
-  },
-  {
-    name: "a hyphen after a range ending an unterminated decoded bracket",
-    valid: String.raw`\133a-c-`,
-    invalid: String.raw`\133a-c-e`,
+    before: String.raw`[a\135z-a]`,
+    after: String.raw`[a\134\135z-a]`,
   },
   {
     name: "a decoded backslash quotes a decoded hyphen",
-    valid: String.raw`[z\134\055a]`,
-    invalid: String.raw`[z\055a]`,
+    before: String.raw`[z\134\055a]`,
+    after: String.raw`[z\055a]`,
   },
   {
     name: "a decoded backslash quotes a retained backslash",
-    valid: String.raw`[a\134\-z]`,
-    invalid: String.raw`[a\134\-!]`,
+    before: String.raw`[a\134\-z]`,
+    after: String.raw`[a\134\-!]`,
   },
   {
     name: "collating symbol endpoints",
-    valid: "[[.é.]-[.ê.]]",
-    invalid: "[[.ê.]-[.é.]]",
+    before: "[[.é.]-[.ê.]]",
+    after: "[[.ê.]-[.é.]]",
   },
   {
     name: "escaped collating symbol endpoints",
-    valid: String.raw`[[.\141.]-[.\172.]]`,
-    invalid: String.raw`[[.\172.]-[.\141.]]`,
+    before: String.raw`[[.\141.]-[.\172.]]`,
+    after: String.raw`[[.\172.]-[.\141.]]`,
   },
   {
     name: "a range after a multi-character collating symbol",
-    valid: "[[.ab.]a-z]",
-    invalid: "[[.ab.]z-a]",
+    before: "[[.ab.]a-z]",
+    after: "[[.ab.]z-a]",
   },
   {
     name: "a range after a character class",
-    valid: "[[:alpha:]a-z]",
-    invalid: "[[:alpha:]z-a]",
+    before: "[[:alpha:]a-z]",
+    after: "[[:alpha:]z-a]",
   },
   {
     name: "a range after an equivalence class",
-    valid: "[[=a=]a-z]",
-    invalid: "[[=a=]z-a]",
+    before: "[[=a=]a-z]",
+    after: "[[=a=]z-a]",
   },
 ]) {
-  test(`posix_awk: range validation and repair handle ${name}`, () => {
-    const source = `BEGIN { x = /${valid}/; y = "after" }\nBEGIN { print "next" }\n`;
-    const rejected = source.replace(`/${valid}/`, `/${invalid}/`);
-    const byte = Buffer.byteLength(source.slice(0, source.indexOf("/") + 1));
-    assertDeterministicEdit(
-      name,
-      source,
-      rejected,
-      [{ byte, deleteBytes: Buffer.byteLength(valid), insert: invalid }],
-      1,
-    );
-    assertDeterministicEdit(`${name} repair`, rejected, source, [
-      { byte, deleteBytes: Buffer.byteLength(invalid), insert: valid },
+  test(`posix_awk: range edits preserve source structure for ${name}`, () => {
+    const prefix = "BEGIN { x = /";
+    const suffix = '/; y = "after" }\nBEGIN { print "next" }\n';
+    const initial = prefix + before + suffix;
+    const final = prefix + after + suffix;
+    const byte = Buffer.byteLength(prefix);
+    assertDeterministicEdit(name, initial, final, [
+      { byte, deleteBytes: Buffer.byteLength(before), insert: after },
+    ]);
+    assertDeterministicEdit(`${name} undo`, final, initial, [
+      { byte, deleteBytes: Buffer.byteLength(after), insert: before },
     ]);
   });
 }
 
+determinismTest(
+  "a second range cannot reuse the endpoint before a trailing hyphen in a decoded bracket",
+  String.raw`/\133a-c-/`,
+  String.raw`/\133a-c-e/`,
+  [{ byte: 9, deleteBytes: 0, insert: "e" }],
+  undefined,
+  1,
+);
+
 for (const { name, before, after } of [
-  { name: "before a bracket", before: "", after: "[z-a]" },
-  { name: "as a bracket member", before: "[", after: "z-a]" },
-  { name: "after a backslash", before: "\\", after: "[z-a]" },
-  { name: "in a collating symbol", before: "[[.", after: ".]z-a]" },
-  { name: "as a range start", before: "[", after: "-az-a]" },
+  { name: "before a bracket", before: "", after: "[a-m-o]" },
+  { name: "as a bracket member", before: "[", after: "a-m-o]" },
+  { name: "after a backslash", before: "\\", after: "[a-m-o]" },
+  { name: "in a collating symbol", before: "[[.", after: ".]a-m-o]" },
+  { name: "as a range start", before: "[", after: "-aa-m-o]" },
 ]) {
-  test(`posix_awk: range validation continues after an undecodable byte ${name}`, () => {
+  test(`posix_awk: shared endpoint detection continues after an undecodable byte ${name}`, () => {
     for (const [prefix, suffix] of [
       ["BEGIN { x = /", "/ }\n"],
       ["{ print /", "/ }\n"],
@@ -313,32 +321,32 @@ determinismTest(
   },
 );
 
-for (const { label, initial, final, before, inserted } of [
+for (const { label, initial, final, before, insert } of [
   {
     label: "function body after a continuation and comment",
     initial: lines("before {}", "function f() \\", "#", "END {}"),
     final: lines("before {}", "function f() \\", "#", "{}", "END {}"),
     before: "END",
-    inserted: "{}\n",
+    insert: "{}\n",
   },
   {
     label: "function body after a continuation and newline",
     initial: lines("before {}", "function f() \\", "", "END {}"),
     final: lines("before {}", "function f() \\", "", "{}", "END {}"),
     before: "END",
-    inserted: "{}\n",
+    insert: "{}\n",
   },
   {
     label: "special pattern action before a comment's newline",
     initial: lines("before {}", "BEGIN \\", "#", "{}", "END {}"),
     final: lines("before {}", "BEGIN \\", "{} #", "{}", "END {}"),
     before: "#",
-    inserted: "{} ",
+    insert: "{} ",
   },
 ]) {
   test(`posix_awk: restoring a missing ${label} matches a fresh parse`, () => {
     const tree = assertDeterministicEdit(label, initial, final, [
-      { byte: initial.indexOf(before), deleteBytes: 0, insert: inserted },
+      { byte: initial.indexOf(before), deleteBytes: 0, insert },
     ]);
     contains(tree, continuationMarker);
   });
@@ -630,17 +638,19 @@ determinismTest(
   [{ byte: 2, deleteBytes: 1, insert: "" }],
   (tree) => {
     assert.equal(matchingLineCount(tree, /expression: extended_reg_exp$/), 1);
+    excludes(tree, "body: extended_reg_exp");
     excludes(tree, "ordinary_character");
   },
 );
 
 determinismTest(
-  "inserting an ERE group body restores its expression field",
+  "inserting an ERE group body adds a body field inside the host expression",
   "/()/",
   "/(a)/",
   [{ byte: 2, deleteBytes: 0, insert: "a" }],
   (tree) => {
-    assert.equal(matchingLineCount(tree, /expression: extended_reg_exp$/), 2);
+    assert.equal(matchingLineCount(tree, /expression: extended_reg_exp$/), 1);
+    assert.equal(matchingLineCount(tree, /body: extended_reg_exp$/), 1);
     contains(tree, "ordinary_character");
   },
 );
@@ -1429,29 +1439,29 @@ determinismTest(
   },
 );
 
-for (const { name, initial, changed, removed, inserted, expected } of [
+for (const { name, initial, changed, remove, insert, expected } of [
   {
     name: "editing a name after a continuation keeps the preceding name separate",
     initial: lines("BE\\", "GIN { print 1 }"),
     changed: lines("BE\\", "GUN { print 1 }"),
-    removed: "GIN",
-    inserted: "GUN",
+    remove: "GIN",
+    insert: "GUN",
     expected: "name",
   },
   {
     name: "editing a call name after a continuation keeps the preceding name separate",
     initial: lines("BEGIN { print len\\", "gth(x) }"),
     changed: lines("BEGIN { print len\\", "gtx(x) }"),
-    removed: "gth",
-    inserted: "gtx",
+    remove: "gth",
+    insert: "gtx",
     expected: "func_name",
   },
   {
     name: "editing a name after a number keeps the continuation outside the number",
     initial: lines("BEGIN { print 1\\", "e+2 }"),
     changed: lines("BEGIN { print 1\\", "e+x }"),
-    removed: "e+2",
-    inserted: "e+x",
+    remove: "e+2",
+    insert: "e+x",
     expected: "integer: number_digits `1`",
   },
 ]) {
@@ -1461,18 +1471,18 @@ for (const { name, initial, changed, removed, inserted, expected } of [
     changed,
     [
       {
-        byte: initial.indexOf(removed),
-        deleteBytes: removed.length,
-        insert: inserted,
+        byte: initial.indexOf(remove),
+        deleteBytes: remove.length,
+        insert,
       },
     ],
     (tree) => contains(tree, expected),
   );
   determinismTest(`${name} and changes back`, changed, initial, [
     {
-      byte: changed.indexOf(inserted),
-      deleteBytes: inserted.length,
-      insert: removed,
+      byte: changed.indexOf(insert),
+      deleteBytes: insert.length,
+      insert: remove,
     },
   ]);
 }
@@ -1868,13 +1878,17 @@ test("numeric leaves partition the first literal at dialect-specific boundaries"
   }
 });
 
-test("ERE interval bounds retain the source spelling of decoded digits", () => {
+test("ERE intervals retain long digit runs and the source spelling of escaped digits", () => {
   const parser = new Parser();
   parser.setLanguage(AWK);
+  const digits = "9".repeat(longNumberDigits);
   for (const [source, bounds] of Object.entries({
+    [`/a{${digits},1}/`]: [digits, "1"],
     "/a{\\061}/": ["\\061"],
     "/a{\\8,\\071}/": ["\\8", "\\071"],
-    "/a{1\\060,25\\065}/": ["1\\060", "25\\065"],
+    "/a{1\\060,25\\066}/": ["1\\060", "25\\066"],
+    "/a{\\062,\\061}/": ["\\062", "\\061"],
+    "/a{25\\066}/": ["25\\066"],
   })) {
     const root = parser.parse(source).rootNode;
     assert.equal(root.hasError, false, source);
@@ -1882,8 +1896,5 @@ test("ERE interval bounds retain the source spelling of decoded digits", () => {
       root.descendantsOfType("duplication_count").map((node) => node.text),
       bounds,
     );
-  }
-  for (const source of ["/a{\\8?{10}/", "/a{\\062,\\061}/", "/a{25\\066}/"]) {
-    assert.equal(parser.parse(source).rootNode.hasError, true, source);
   }
 });

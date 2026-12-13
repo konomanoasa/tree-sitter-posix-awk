@@ -24,7 +24,7 @@ export const EXPRESSION = {
 export const FILE_SOURCE_TIER = "additive";
 export const INPUT_PIPE_PRECEDENCE = 13;
 
-// Skipping blanks can reach a backslash the external scanner never saw.
+// Skipping blanks can bypass the scanner's backslash check.
 const continuationMarker = () => token.immediate("\\");
 
 const signOperator = ($, character) =>
@@ -94,7 +94,10 @@ const ereClosingHyphen = ($) => alias($._ere_closing_hyphen, "-");
 const ereRangeExpressionWith = ($, startRange) =>
   seq(
     startRange,
-    choice($.end_range, ereClosingHyphen($), $._ere_bracket_hyphen),
+    field(
+      "end",
+      choice($.end_range, ereClosingHyphen($), $._ere_bracket_hyphen),
+    ),
   );
 
 const initialFollowListRules = (prefix, firstElement) => {
@@ -115,7 +118,10 @@ const initialFollowListRules = (prefix, firstElement) => {
     [name("range_expression")]: ($) =>
       ereRangeExpressionWith($, alias($[name("start_range")], $.start_range)),
     [name("start_range")]: ($) =>
-      seq(alias($[name("end_range")], $.end_range), $._ere_bracket_hyphen),
+      seq(
+        field("start", alias($[name("end_range")], $.end_range)),
+        field("operator", $._ere_bracket_hyphen),
+      ),
     [name("end_range")]: ($) => firstElement($),
   };
 };
@@ -151,21 +157,21 @@ const ereExpressionRules = (insideGroup) => {
     [name("ere_expression")]: ($) =>
       seq(
         choice(
-          member($, "one_char_or_coll_elem_ere"),
+          field("operand", member($, "one_char_or_coll_elem_ere")),
           token.immediate("^"),
           token.immediate("$"),
           seq(
             field("opening", token.immediate("(")),
             optional(
               field(
-                "expression",
+                "body",
                 alias($.group_extended_reg_exp, $.extended_reg_exp),
               ),
             ),
             field("closing", $._ere_close_parenthesis),
           ),
         ),
-        repeat($.ere_dupl_symbol),
+        repeat(field("quantifier", $.ere_dupl_symbol)),
       ),
 
     [name("one_char_or_coll_elem_ere")]: ($) =>
@@ -321,7 +327,7 @@ for (const print of [false, true]) {
               choice(
                 ...Object.entries(binaryOperators($)).flatMap(
                   ([tier, operators]) =>
-                    // A unary left operand of ^ is a pipe, which print excludes.
+                    // print excludes pipes, the only unary left operands of ^.
                     (print && tier === "comparison") ||
                     (print && unary && tier === "exponentiation")
                       ? []
@@ -1018,7 +1024,7 @@ const definition = {
       ),
 
     string_content: () =>
-      token.immediate(repeat1(choice(/[^"\\\n]/, prec(1, "\0")))),
+      token.immediate(new RustRegex(String.raw`[^"\\\n\x00]+`)),
 
     escape_sequence: ($) => $._string_escape,
 
@@ -1053,9 +1059,14 @@ const definition = {
       prec.right(
         seq(
           choice(
-            token.immediate("*"),
-            token.immediate("+"),
-            token.immediate("?"),
+            field(
+              "operator",
+              choice(
+                token.immediate("*"),
+                token.immediate("+"),
+                token.immediate("?"),
+              ),
+            ),
             $._ere_interval,
           ),
           optional(
@@ -1069,22 +1080,23 @@ const definition = {
 
     _ere_interval: ($) =>
       seq(
-        alias($._ere_interval_opening, "{"),
-        field("minimum", $.duplication_count),
-        optional(
+        field("opening", alias($._ere_interval_opening, "{")),
+        choice(
+          field("count", $.duplication_count),
           seq(
+            field("minimum", $.duplication_count),
             token.immediate(","),
             optional(field("maximum", $.duplication_count)),
           ),
         ),
-        $._ere_close_brace,
+        field("closing", $._ere_close_brace),
       ),
 
     bracket_expression: ($) =>
       seq(
-        token.immediate("["),
+        field("opening", token.immediate("[")),
         choice($.matching_list, $.nonmatching_list),
-        $._ere_close_bracket,
+        field("closing", $._ere_close_bracket),
       ),
 
     matching_list: ($) => $.bracket_list,
@@ -1122,7 +1134,11 @@ const definition = {
 
     range_expression: ($) => ereRangeExpressionWith($, $.start_range),
 
-    start_range: ($) => seq($.end_range, $._ere_bracket_hyphen),
+    start_range: ($) =>
+      seq(
+        field("start", $.end_range),
+        field("operator", $._ere_bracket_hyphen),
+      ),
 
     end_range: ($) =>
       choice(
@@ -1238,7 +1254,6 @@ const definition = {
         $._ere_undefined_escape,
       ),
 
-    // Tree-sitter rejects POSIX bracket spelling for these delimiters.
     _ordinary_character: () => token.immediate(/[^.\x5B\x5C*^$+?{|}()/\n]/),
 
     _ere_close_parenthesis: () => token.immediate(prec(1, ")")),

@@ -394,29 +394,19 @@ BEGIN { print x \
                             (string_content)))))))))))))))
 
 ==================
-NUL stays inside string content through the closing quote
-:cst
+A source NUL in a string requires recovery
+:error
 ==================
 { "a b\n c" }
 ---
 
-0:0  - 0:13   program
-0:0  - 0:13     item
-0:0  - 0:13       action: action
-0:0  - 0:1          "{"
-0:2  - 0:11         body: unterminated_statement_list
-0:2  - 0:11           unterminated_statement
-0:2  - 0:11             statement: terminatable_statement
-0:2  - 0:11               simple_statement
-0:2  - 0:11                 expr
-0:2  - 0:11                   non_unary_expr
-0:2  - 0:11                     string
-0:2  - 0:3                        "\""
-0:3  - 0:6                        string_content `a\0b`
-0:6  - 0:8                        escape_sequence `\\n`
-0:8  - 0:10                       string_content `\0c`
-0:10 - 0:11                       "\""
-0:12 - 0:13         "}"
+==================
+A backslash cannot escape a source NUL in a string
+:error
+==================
+{ "a\ b" }
+
+---
 
 ==================
 A missing string closing quote at EOF is rejected

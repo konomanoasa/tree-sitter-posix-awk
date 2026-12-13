@@ -125,8 +125,17 @@
 (ordinary_character
   !escape) @string.regexp
 
+(end_range
+  (collating_element_single) @string.regexp)
+
 [
-  (collating_element_single)
+  (collating_symbol
+    (collating_element_single) @character.special)
+  (equivalence_class
+    (collating_element_single) @character.special)
+]
+
+[
   (collating_element_multi)
   (collating_element_content)
   (meta_character)

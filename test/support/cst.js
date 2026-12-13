@@ -16,13 +16,6 @@ function contains(tree, expected) {
   );
 }
 
-function excludes(tree, unexpected) {
-  assert.ok(
-    !tree.includes(unexpected),
-    `Expected CST not to contain: ${unexpected}\n${tree}`,
-  );
-}
-
 const recoveryMarker = /^[0-9: \t-]+•/m;
 
 function clean(tree) {
@@ -111,7 +104,6 @@ export {
   continuationMarker,
   continuationRanges,
   dirty,
-  excludes,
   hasRecovery,
   matchingLineCount,
   parseCst,

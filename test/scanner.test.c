@@ -1457,29 +1457,9 @@ static int test_ere_brace_classification(void) {
     const char *name, *source;
     enum TokenType token;
   } cases[] = {
-    {"a count below the limit is an interval", "{254}", ERE_INTERVAL_OPENING},
-    {"the maximum count is an interval", "{255}", ERE_INTERVAL_OPENING},
-    {"a count above the limit is invalid", "{256}", ERROR_SENTINEL},
-    {"an upper bound may reach the limit", "{0,255}", ERE_INTERVAL_OPENING},
-    {"an upper bound cannot exceed the limit", "{1,256}", ERROR_SENTINEL},
-    {"an open upper bound allows the limit", "{255,}", ERE_INTERVAL_OPENING},
-    {"an open upper bound still checks its minimum", "{256,}", ERROR_SENTINEL},
-    {"zero bounds are equal", "{0,0}", ERE_INTERVAL_OPENING},
-    {"leading zeroes do not change bounds",
-      "{000255,0255}",
-      ERE_INTERVAL_OPENING},
-    {"leading zeroes cannot conceal reversed bounds",
-      "{0002,0001}",
-      ERROR_SENTINEL},
-    {"a shorter minimum can have a larger first digit",
-      "{99,100}",
-      ERE_INTERVAL_OPENING},
-    {"a longer minimum cannot have a shorter maximum",
-      "{100,99}",
-      ERROR_SENTINEL},
-    {"large counts fail before machine integer overflow",
-      "{184467440737095516160}",
-      ERROR_SENTINEL},
+    {"a digit starts an interval", "{256}", ERE_INTERVAL_OPENING},
+    {"a reversed interval keeps its opening", "{2,1}", ERE_INTERVAL_OPENING},
+    {"a digit commits an incomplete interval", "{1,2", ERE_INTERVAL_OPENING},
     {"a missing minimum leaves a literal brace", "{,2}", ERE_LITERAL_BRACE},
     {"a name leaves a literal brace", "{name}", ERE_LITERAL_BRACE},
     {"a blank prevents an interval", "{ 2}", ERE_LITERAL_BRACE},
@@ -1487,9 +1467,6 @@ static int test_ere_brace_classification(void) {
       "{\\062}",
       ERE_INTERVAL_OPENING},
     {"EOF after a brace does not start an interval", "{", ERE_LITERAL_BRACE},
-    {"a closing brace is required for an interval", "{1,2", ERROR_SENTINEL},
-    {"layout cannot split interval bounds", "{1, 2}", ERROR_SENTINEL},
-    {"a raw newline cannot split interval bounds", "{1,\n2}", ERROR_SENTINEL},
   };
   const bool valid[TOKEN_TYPE_COUNT] = {
     [ERE_INTERVAL_OPENING] = true,
@@ -1502,7 +1479,7 @@ static int test_ere_brace_classification(void) {
       cases[i].source,
       valid,
       LEXICAL_MODE_ERE_BODY,
-      cases[i].token != ERROR_SENTINEL,
+      true,
       cases[i].token,
       0,
       1,
@@ -1520,20 +1497,13 @@ static int test_ere_brace_classification(void) {
     1,
     LEXICAL_MODE_ERE_BODY
   );
-  const size_t leading_zeroes = 65536;
-  char *source = malloc(leading_zeroes + sizeof("{255}"));
-  assert(source);
-  source[0] = '{';
-  memset(source + 1, '0', leading_zeroes);
-  memcpy(source + 1 + leading_zeroes, "255}", sizeof("255}"));
-  MockLexer mock = make_mock_lexer(source);
+  MockLexer mock = make_mock_lexer("{123456789,0}");
   ScannerState state = {.mode = LEXICAL_MODE_ERE_BODY};
   assert(
     tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, valid)
   );
   assert(mock.lexer.result_symbol == ERE_INTERVAL_OPENING);
-  assert(mock.token_end == 1 && mock.advance_count == leading_zeroes + 4);
-  free(source);
+  assert(mock.token_end == 1 && mock.advance_count == 2);
   return failed;
 }
 
@@ -1542,27 +1512,23 @@ static int test_ere_range_lookahead(void) {
     const char *name, *source;
     enum TokenType token;
   } cases[] = {
-    {"ordered range keeps the opening slash", "/[a-z]/", ERE_OPENING_SLASH},
-    {"reversed range enters literal recovery", "/[z-a]/", ERROR_SENTINEL},
-    {"ascending high bytes keep the opening slash",
-      "/[\\200-\\377]/",
-      ERE_OPENING_SLASH},
-    {"descending high bytes enter literal recovery",
+    {"reversed range keeps the opening slash", "/[z-a]/", ERE_OPENING_SLASH},
+    {"descending high bytes keep the opening slash",
       "/[\\377-\\200]/",
-      ERROR_SENTINEL},
-    {"successive octal bytes remain independent",
-      "/[\\303\\252-\\303\\251]/",
       ERE_OPENING_SLASH},
-    {"octal hyphen participates in range validation",
-      "/[z\\055a]/",
+    {"shared endpoints enter literal recovery", "/[a-m-o]/", ERROR_SENTINEL},
+    {"octal hyphens expose shared endpoints",
+      "/[a\\055m\\055o]/",
       ERROR_SENTINEL},
-    {"octal brackets participate in range validation",
-      "/\\133z-a\\135/",
+    {"octal brackets expose shared endpoints",
+      "/\\133a-m-o\\135/",
       ERROR_SENTINEL},
-    {"raw slash stops the range lookahead", "/ok/ [z-a]", ERE_OPENING_SLASH},
-    {"raw newline stops the range lookahead", "/ok\n[z-a]/", ERE_OPENING_SLASH},
+    {"raw slash stops the range lookahead", "/ok/ [a-m-o]", ERE_OPENING_SLASH},
+    {"raw newline stops the range lookahead",
+      "/ok\n[a-m-o]/",
+      ERE_OPENING_SLASH},
     {"escaped newline stops the range lookahead",
-      "/ok\\\n[z-a]/",
+      "/ok\\\n[a-m-o]/",
       ERE_OPENING_SLASH},
     {"incomplete escaped bytes stop at EOF", "/[\\360\\200", ERE_OPENING_SLASH},
   };
@@ -1581,7 +1547,7 @@ static int test_ere_range_lookahead(void) {
       1,
       LEXICAL_MODE_ERE_BODY
     );
-  static const char nul_source[] = "/ok\0[z-a]/";
+  static const char nul_source[] = "/ok\0[a-m-o]/";
   MockLexer mock = make_mock_lexer_bytes(nul_source, sizeof(nul_source) - 1);
   ScannerState state = {0};
   assert(
@@ -2226,8 +2192,9 @@ static void test_nul_and_eof_are_distinct(void) {
     valid_symbols
   ));
   assert(comment.lexer.result_symbol == COMMENT);
-  assert(comment.token_end == 4);
-  assert(comment.lexer.lookahead == '\n');
+  assert(comment.token_end == 2);
+  assert(comment.lexer.lookahead == 0);
+  assert(!comment.lexer.eof(&comment.lexer));
 
   MockLexer eof = make_mock_lexer("");
   assert(!tree_sitter_posix_awk_external_scanner_scan(
@@ -2510,7 +2477,7 @@ static int test_local_expression_selection(void) {
       false,
       LOCAL_ROOT},
     {"a rejected ERE range in an ordinary assignment stays in grammar",
-      "x = /[z-a]/",
+      "x = /[a-m-o]/",
       false,
       LOCAL_ROOT},
     {"comments do not require selection",

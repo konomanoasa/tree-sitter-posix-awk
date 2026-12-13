@@ -156,7 +156,7 @@ String and ERE escapes remain distinct from continuations
 1:4 - 1:6                     expression: extended_reg_exp
 1:4 - 1:6                       ere_branch
 1:4 - 1:6                         ere_expression
-1:4 - 1:6                           one_char_or_coll_elem_ere
+1:4 - 1:6                           operand: one_char_or_coll_elem_ere
 1:4 - 1:6                             ordinary_character
 1:4 - 1:6                               escape: escape_sequence `\\n`
 1:6 - 1:7                     "/"

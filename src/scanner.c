@@ -303,7 +303,6 @@ scan_prefix_operator(TSLexer *lexer, const bool *valid, bool recovering) {
   return valid[token] && emit(lexer, token);
 }
 
-// Read past output pipes so edits invalidate reused nodes.
 static bool
 scan_getline_pipe(TSLexer *lexer, const bool *valid_symbols, bool recovering) {
   lexer->advance(lexer, false);
@@ -316,8 +315,7 @@ scan_getline_pipe(TSLexer *lexer, const bool *valid_symbols, bool recovering) {
     emit(lexer, GETLINE_PIPE);
 }
 
-// Negative lookahead except ERE_END denotes an undecodable element.
-enum { ERE_END = INT32_MIN, ERE_NONCHARACTER = -2 };
+enum { ERE_END = INT32_MIN };
 
 typedef struct {
   int32_t value;
@@ -379,7 +377,6 @@ static EreCharacter read_ere_member(EreReader *reader) {
   if (character.value == '\\' && !character.quoted) {
     EreCharacter next = peek_ere_character(reader);
     if (next.quoted) {
-      // A decoded backslash quotes the retained backslash of the next escape.
       reader->unit.quoted = false;
     } else character = read_ere_character(reader);
     character.quoted = true;
@@ -387,9 +384,7 @@ static EreCharacter read_ere_member(EreReader *reader) {
   return character;
 }
 
-static EreCharacter read_ere_form(EreReader *reader, int32_t marker) {
-  EreCharacter element = {.value = ERE_NONCHARACTER};
-  unsigned count = 0;
+static bool skip_ere_form(EreReader *reader, int32_t marker) {
   EreCharacter character = read_ere_character(reader);
   while (character.value != ERE_END) {
     EreCharacter next = read_ere_character(reader);
@@ -399,18 +394,13 @@ static EreCharacter read_ere_form(EreReader *reader, int32_t marker) {
       next.value == ']' &&
       !next.quoted
     )
-      return count == 1 && marker == '.'
-        ? element
-        : (EreCharacter){.value = ERE_NONCHARACTER};
-    if (count == 0) element = character;
-    if (count < 2) count += character.quoted ? 2 : 1;
+      return true;
     character = next;
   }
-  return character;
+  return false;
 }
 
 static bool check_ere_bracket(EreReader *reader) {
-  EreCharacter previous = {.value = ERE_NONCHARACTER};
   EreCharacter character = read_ere_member(reader);
   bool pending = false, range_end = false, first = true, after_class = false;
   if (character.value == '^' && !character.quoted)
@@ -425,7 +415,7 @@ static bool check_ere_bracket(EreReader *reader) {
         have_next = true;
         if (!next.quoted && character_in(next.value, ".=:")) {
           class = next.value != '.';
-          character = read_ere_form(reader, next.value);
+          if (!skip_ere_form(reader, next.value)) return true;
           have_next = false;
         }
       } else if (character.value == '-' && !first && !pending && !after_class) {
@@ -438,11 +428,8 @@ static bool check_ere_bracket(EreReader *reader) {
         continue;
       }
     }
-    if (pending && character.value >= 0 && previous.value > character.value)
-      return false;
     range_end = pending;
     pending = false;
-    previous = character;
     after_class = class;
     first = false;
     character = have_next ? next : read_ere_member(reader);
@@ -479,11 +466,7 @@ static bool scan_slash_start(
 }
 
 static bool scan_escape(const ScannerState *state, TSLexer *lexer) {
-  if (
-    lexer->eof(lexer) ||
-    lexer->lookahead == '\n' ||
-    (lexer->lookahead == 0 && is_ere_mode(state->mode))
-  ) {
+  if (lexer->lookahead == 0 || lexer->lookahead == '\n') {
     return emit(lexer, STRAY_BACKSLASH);
   }
   const int32_t character = lexer->lookahead;
@@ -507,7 +490,6 @@ static bool scan_escape(const ScannerState *state, TSLexer *lexer) {
   return emit(lexer, token);
 }
 
-// Emit every backslash to prevent fallback to the internal marker.
 static bool scan_backslash(ScannerState *state, TSLexer *lexer) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
@@ -648,50 +630,17 @@ static bool scan_ere_compound_token(
   return valid_symbols[delimiter] && emit_mode(state, lexer, mode, delimiter);
 }
 
-enum { ERE_DUP_MAX = 255, COUNT_END = -1, COUNT_NON_DIGIT_ESCAPE = -2 };
-
-static int read_count_digit(TSLexer *lexer) {
-  if (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '\\') {
-    int32_t value = read_ere_unit(lexer).value;
-    if (is_ascii_digit(value)) return value - '0';
-    return COUNT_NON_DIGIT_ESCAPE;
-  }
-  return COUNT_END;
-}
-
-static bool
-scan_ere_count(TSLexer *lexer, int first, unsigned *count, bool mark) {
-  *count = 0;
-  int digit = first;
-  while (digit >= 0) {
-    *count = *count * 10 + (unsigned)digit;
-    if (*count > ERE_DUP_MAX) return false;
-    if (mark) lexer->mark_end(lexer);
-    digit = read_count_digit(lexer);
-  }
-  return digit == COUNT_END;
+static bool read_count_digit(TSLexer *lexer) {
+  return (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '\\') &&
+    is_ascii_digit(read_ere_unit(lexer).value);
 }
 
 static bool scan_ere_brace(TSLexer *lexer, const bool *valid_symbols) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
-  int first = read_count_digit(lexer);
-  if (first < 0)
-    return valid_symbols[ERE_LITERAL_BRACE] && emit(lexer, ERE_LITERAL_BRACE);
-  if (!valid_symbols[ERE_INTERVAL_OPENING]) return false;
-  unsigned minimum, maximum;
-  if (!scan_ere_count(lexer, first, &minimum, false)) return false;
-  if (lexer->lookahead == ',') {
-    lexer->advance(lexer, false);
-    first = read_count_digit(lexer);
-    if (
-      first == COUNT_NON_DIGIT_ESCAPE ||
-      (first >= 0 &&
-        (!scan_ere_count(lexer, first, &maximum, false) || maximum < minimum))
-    )
-      return false;
-  }
-  return lexer->lookahead == '}' && emit(lexer, ERE_INTERVAL_OPENING);
+  enum TokenType token =
+    read_count_digit(lexer) ? ERE_INTERVAL_OPENING : ERE_LITERAL_BRACE;
+  return valid_symbols[token] && emit(lexer, token);
 }
 
 static bool scan_ere_context(
@@ -734,7 +683,7 @@ static bool scan_ere_context(
 static bool scan_comment(TSLexer *lexer) {
   do {
     lexer->advance(lexer, false);
-  } while (lexer->lookahead != '\n' && !lexer->eof(lexer));
+  } while (lexer->lookahead != '\n' && lexer->lookahead != 0);
   lexer->mark_end(lexer);
   return emit(lexer, COMMENT);
 }
@@ -749,7 +698,7 @@ static bool skip_literal(TSLexer *lexer, enum LiteralScan scan) {
   } else {
     while (lexer->lookahead != delimiter) {
       if (lexer->lookahead == '\\') lexer->advance(lexer, false);
-      if (lexer->eof(lexer) || lexer->lookahead == '\n') return false;
+      if (lexer->lookahead == 0 || lexer->lookahead == '\n') return false;
       lexer->advance(lexer, false);
     }
   }
@@ -854,7 +803,7 @@ static bool skip_scope_layout(TSLexer *lexer, bool separated) {
     if (character == '#') {
       do {
         lexer->advance(lexer, false);
-      } while (!lexer->eof(lexer) && lexer->lookahead != '\n');
+      } while (lexer->lookahead != 0 && lexer->lookahead != '\n');
     } else if (is_ascii_blank(character) || (character == '\n' && separated)) {
       lexer->advance(lexer, false);
     } else if (character == '\\') {
@@ -2474,7 +2423,6 @@ static bool recognizer_extend(Recognizer *parser) {
   size_t generated = 0;
   parser->feasible = shared_recognize(parser->input, false, &generated);
   if (!parser->feasible) return false;
-  // Stored nodes omit the alternatives that dominate selection work.
   parser->remaining = generated > SIZE_MAX / RECOGNIZER_RESUME_FACTOR
     ? SIZE_MAX
     : generated * RECOGNIZER_RESUME_FACTOR;
@@ -3166,14 +3114,14 @@ static bool scan_literal(
   if (
     !recovering &&
     valid_symbols[DUPLICATION_COUNT] &&
-    state->mode == LEXICAL_MODE_ERE_BODY
+    state->mode == LEXICAL_MODE_ERE_BODY &&
+    (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '\\')
   ) {
-    unsigned count;
-    int first = read_count_digit(lexer);
-    if (first >= 0)
-      return scan_ere_count(lexer, first, &count, true) &&
-        emit(lexer, DUPLICATION_COUNT);
-    if (first == COUNT_NON_DIGIT_ESCAPE) return false;
+    if (!read_count_digit(lexer)) return emit(lexer, ERROR_SENTINEL);
+    do {
+      lexer->mark_end(lexer);
+    } while (read_count_digit(lexer));
+    return emit(lexer, DUPLICATION_COUNT);
   }
   lexer->mark_end(lexer);
   if (lexer->lookahead == '\\') return scan_backslash(state, lexer);

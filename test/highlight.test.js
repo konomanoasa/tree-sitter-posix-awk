@@ -730,6 +730,13 @@ for (const [name, source] of [
   });
 }
 
+test(`${grammar.name}: a stray parenthesis leaves the preceding variable intact`, () => {
+  const source = "x )";
+  assertCaptures(source, highlight(grammar.scope, source, false), [
+    [0, 1, "variable"],
+  ]);
+});
+
 test(`${grammar.name}: incomplete input preserves source without error colors`, () => {
   for (const source of ["BEGIN {", 'BEGIN { print "', "BEGIN { print /[a"]) {
     highlight(grammar.scope, source, false);

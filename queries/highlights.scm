@@ -98,11 +98,57 @@
 ] @punctuation.delimiter
 
 [
-  "("
-  ")"
-  "{"
-  "}"
-] @punctuation.bracket
+  (action
+    [
+      "{"
+      "}"
+    ] @punctuation.bracket)
+  (item
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (terminated_statement
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (unterminated_statement
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (terminatable_statement
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (simple_print_statement
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (non_unary_expr
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (non_unary_print_expr
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (ere_expression
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (ere_dupl_symbol
+    [
+      "{"
+      "}"
+    ] @punctuation.bracket)
+]
 
 (lvalue
   [

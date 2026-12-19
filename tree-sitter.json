@@ -4,9 +4,8 @@
     {
       "name": "posix_awk",
       "title": "POSIX awk",
-      "scope": "source.awk",
+      "scope": "source.posix_awk",
       "path": ".",
-      "file-types": ["awk"],
       "highlights": "queries/highlights.scm",
       "external-files": [
         "src/tokens.h",

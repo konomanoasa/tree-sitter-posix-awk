@@ -177,6 +177,7 @@ const ereExpressionRules = (insideGroup) => {
     [name("one_char_or_coll_elem_ere")]: ($) =>
       choice(
         alias($._ordinary_character, $.ordinary_character),
+        alias($._ere_supplementary, $.ordinary_character),
         ...(insideGroup
           ? []
           : [alias(token.immediate(")"), $.ordinary_character)]),
@@ -708,6 +709,13 @@ Object.assign(localRules, {
     ),
 });
 
+function octalEscape($) {
+  return seq(
+    alias($._octal_escape, $.escape_introducer),
+    field("digits", $.octal_digits),
+  );
+}
+
 const definition = {
   name: "posix_awk",
 
@@ -740,16 +748,19 @@ const definition = {
     $._string_escape,
     $._ere_named_escape,
     $._ere_quoted_escape,
-    $._ere_octal_escape,
+    $._octal_escape,
     $._ere_undefined_escape,
     $._ere_escaped_delimiter,
-    $.comment,
+    $._comment_marker,
+    $.comment_text,
+    $._comment_end,
     continuationMarker(),
     $._continuation_newline,
     $._literal_break,
     $._stray_backslash,
     $._ere_interval_opening,
     $._ere_literal_brace,
+    $._ere_supplementary,
     $._error_sentinel,
     $._number_boundary,
     $._number_integer,
@@ -759,7 +770,7 @@ const definition = {
     $._number_sign,
     $._number_exponent,
     $._number_suffix,
-    $.duplication_count,
+    $._count_digits,
   ],
 
   word: ($) => $.name,
@@ -793,6 +804,12 @@ const definition = {
 
   rules: {
     program: ($) => seq(optional($.item_list), optional($._item)),
+    comment: ($) =>
+      seq(
+        alias($._comment_marker, "#"),
+        optional($.comment_text),
+        $._comment_end,
+      ),
 
     _membership_operator: ($) => field("operator", $.in_keyword),
 
@@ -1026,7 +1043,7 @@ const definition = {
     string_content: () =>
       token.immediate(new RustRegex(String.raw`[^"\\\n\x00]+`)),
 
-    escape_sequence: ($) => $._string_escape,
+    escape_sequence: ($) => choice($._string_escape, octalEscape($)),
 
     ...twoCharacterTokenRules,
 
@@ -1077,6 +1094,25 @@ const definition = {
           ),
         ),
       ),
+
+    duplication_count: ($) => {
+      const digits = alias($._count_digits, $.count_digits);
+      const escapedDigit = field(
+        "escape",
+        choice(
+          alias($.ere_octal_escape_sequence, $.escape_sequence),
+          alias($.ere_undefined_escape_sequence, $.escape_sequence),
+        ),
+      );
+      return choice(
+        $._count_digits,
+        seq(
+          optional(digits),
+          escapedDigit,
+          repeat(choice(digits, escapedDigit)),
+        ),
+      );
+    },
 
     _ere_interval: ($) =>
       seq(
@@ -1143,6 +1179,7 @@ const definition = {
     end_range: ($) =>
       choice(
         alias($._ere_bracket_character, $.collating_element_single),
+        alias($._ere_supplementary, $.collating_element_single),
         alias($._ere_bracket_literal_open, $.collating_element_single),
         $.collating_element,
         $.collating_symbol,
@@ -1207,27 +1244,12 @@ const definition = {
     meta_character: ($) => $._ere_compound_meta_character,
 
     _ere_compound_collating_element: ($) =>
-      choice(
-        $._ere_compound_nonmeta_atom,
-        seq(
-          $._ere_compound_atom,
-          $._ere_compound_atom,
-          repeat($._ere_compound_atom),
+      repeat1(
+        choice(
+          alias($._ere_compound_content, $.collating_element_content),
+          $.escaped_delimiter,
+          alias($.ere_bracket_escape_sequence, $.escape_sequence),
         ),
-      ),
-
-    _ere_compound_atom: ($) =>
-      choice(
-        $._ere_compound_nonmeta_atom,
-        alias($._ere_compound_meta_character, $.collating_element_content),
-      ),
-
-    _ere_compound_nonmeta_atom: ($) =>
-      choice(
-        alias($._ere_compound_nonmeta_character, $.collating_element_content),
-        alias($._ere_compound_content, $.collating_element_content),
-        $.escaped_delimiter,
-        alias($.ere_bracket_escape_sequence, $.escape_sequence),
       ),
 
     _ere_dot_close: ($) => ereCompoundClosing($._ere_dot_closing, "."),
@@ -1242,7 +1264,9 @@ const definition = {
 
     ere_named_escape_sequence: ($) => $._ere_named_escape,
 
-    ere_octal_escape_sequence: ($) => $._ere_octal_escape,
+    ere_octal_escape_sequence: ($) => octalEscape($),
+
+    octal_digits: () => token.immediate(/[0-7]{1,3}/),
 
     ere_undefined_escape_sequence: ($) => $._ere_undefined_escape,
 
@@ -1250,7 +1274,7 @@ const definition = {
       choice(
         $._ere_named_escape,
         $._ere_quoted_escape,
-        $._ere_octal_escape,
+        octalEscape($),
         $._ere_undefined_escape,
       ),
 
@@ -1265,9 +1289,6 @@ const definition = {
     _ere_bracket_hyphen: () => token.immediate("-"),
 
     _ere_bracket_character: () => token.immediate(/[^\x2D\x2F\x5B\x5C\x5D\n]/),
-
-    _ere_compound_nonmeta_character: () =>
-      token.immediate(/[^.:=\x2D\x2F\x5C\x5D\n]/),
 
     _ere_compound_meta_character: () => token.immediate(/[\x2D\x5D]/),
 

@@ -156,7 +156,9 @@ BEGIN { print "é😀" }
 0:24 - 2:0        terminator: terminator
 0:24 - 1:0          newline
 0:24 - 0:25           `\n`
-1:0  - 1:5          comment `# é`
+1:0  - 1:5          comment
+1:0  - 1:1            "#"
+1:1  - 1:5            comment_text ` é`
 1:5  - 2:0          newline
 1:5  - 1:6            `\n`
 
@@ -280,15 +282,29 @@ BEGIN { print "\1\12\1234\0000\377\400\777\8\x41" }
                     (print_expr
                       (non_unary_print_expr
                         (string
-                          (escape_sequence)
-                          (escape_sequence)
-                          (escape_sequence)
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
                           (string_content)
-                          (escape_sequence)
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
                           (string_content)
-                          (escape_sequence)
-                          (escape_sequence)
-                          (escape_sequence)
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
+                          (escape_sequence
+                            (escape_introducer)
+                            (octal_digits))
                           (escape_sequence)
                           (escape_sequence)
                           (string_content))))))))))))))
@@ -338,7 +354,9 @@ An octal escape excludes the following string character
 0:0 - 0:7             non_unary_expr
 0:0 - 0:7               string
 0:0 - 0:1                 "\""
-0:1 - 0:5                 escape_sequence `\\123`
+0:1 - 0:5                 escape_sequence
+0:1 - 0:2                   escape_introducer `\\`
+0:2 - 0:5                   digits: octal_digits `123`
 0:5 - 0:6                 string_content `x`
 0:6 - 0:7                 "\""
 0:7 - 1:0       terminator: terminator

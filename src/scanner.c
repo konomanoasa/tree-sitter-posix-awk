@@ -175,7 +175,7 @@ static bool character_in(int32_t character, const char *characters) {
   return strchr(characters, (char)character) != NULL;
 }
 
-static bool emit(TSLexer *lexer, enum TokenType token) {
+static bool emit(TSLexer *lexer, enum Token token) {
   lexer->result_symbol = token;
   return true;
 }
@@ -184,7 +184,7 @@ static bool emit_mode(
   ScannerState *state,
   TSLexer *lexer,
   LexicalMode mode,
-  enum TokenType token
+  enum Token token
 ) {
   state->mode = mode;
   return emit(lexer, token);
@@ -194,7 +194,7 @@ static bool emit_delimiter(
   ScannerState *state,
   TSLexer *lexer,
   LexicalMode mode,
-  enum TokenType token
+  enum Token token
 ) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
@@ -274,10 +274,10 @@ static bool scan_sign(TSLexer *lexer, const bool *valid_symbols) {
   if (lexer->lookahead == first) {
     lexer->advance(lexer, false);
     lexer->mark_end(lexer);
-    const enum TokenType token = first == '+' ? INCR_OPERATOR : DECR_OPERATOR;
+    const enum Token token = first == '+' ? INCR_OPERATOR : DECR_OPERATOR;
     return valid_symbols[token] && emit(lexer, token);
   }
-  const enum TokenType token = first == '+' ? PLUS_OPERATOR : MINUS_OPERATOR;
+  const enum Token token = first == '+' ? PLUS_OPERATOR : MINUS_OPERATOR;
   return valid_symbols[token] && emit(lexer, token);
 }
 
@@ -299,7 +299,7 @@ scan_prefix_operator(TSLexer *lexer, const bool *valid, bool recovering) {
   if (first == '!' && (lexer->lookahead == '=' || lexer->lookahead == '~'))
     return false;
   if (recovering) return emit(lexer, ERROR_SENTINEL);
-  enum TokenType token = first == '$' ? FIELD_OPERATOR : NOT_OPERATOR;
+  enum Token token = first == '$' ? FIELD_OPERATOR : NOT_OPERATOR;
   return valid[token] && emit(lexer, token);
 }
 
@@ -339,16 +339,26 @@ static int32_t read_octal_escape(TSLexer *lexer, int32_t first) {
   return (int32_t)(byte & UINT8_MAX);
 }
 
+static int32_t take_scalar(TSLexer *lexer) {
+  int32_t first = lexer->lookahead;
+  lexer->advance(lexer, false);
+  if (first < 0xd800 || first > 0xdbff) return first;
+  int32_t low = lexer->lookahead;
+  if (low < 0xdc00 || low > 0xdfff) return first;
+  lexer->advance(lexer, false);
+  return 0x10000 + ((first - 0xd800) << 10) + (low - 0xdc00);
+}
+
 static EreCharacter read_ere_unit(TSLexer *lexer) {
   int32_t value = lexer->lookahead;
   if (lexer->eof(lexer) || value == 0 || value == '\n' || value == '/')
     return (EreCharacter){.value = ERE_END};
-  lexer->advance(lexer, false);
+  value = take_scalar(lexer);
   if (value != '\\') return (EreCharacter){.value = value};
   value = lexer->lookahead;
   if (lexer->eof(lexer) || value == 0 || value == '\n')
     return (EreCharacter){.value = ERE_END};
-  lexer->advance(lexer, false);
+  value = take_scalar(lexer);
   if (is_octal_digit(value))
     return (EreCharacter){.value = read_octal_escape(lexer, value)};
   static const char names[] = "abfnrtv/";
@@ -460,7 +470,7 @@ static bool scan_slash_start(
     return lexer->lookahead != '=' && emit(lexer, DIVISION_SLASH);
   }
   if (!valid_symbols[ERE_OPENING_SLASH]) return false;
-  const enum TokenType token =
+  const enum Token token =
     check_ere_ranges(lexer) ? ERE_OPENING_SLASH : ERROR_SENTINEL;
   return emit_mode(state, lexer, LEXICAL_MODE_ERE_BODY, token);
 }
@@ -471,14 +481,12 @@ static bool scan_escape(const ScannerState *state, TSLexer *lexer) {
   }
   const int32_t character = lexer->lookahead;
   lexer->advance(lexer, false);
-  if (is_octal_digit(character)) read_octal_escape(lexer, character);
+  if (is_octal_digit(character)) return emit(lexer, OCTAL_ESCAPE);
   lexer->mark_end(lexer);
-  enum TokenType token = STRING_ESCAPE;
+  enum Token token = STRING_ESCAPE;
   if (is_ere_mode(state->mode)) {
     if (character == '/') {
       token = ERE_ESCAPED_DELIMITER;
-    } else if (is_octal_digit(character)) {
-      token = ERE_OCTAL_ESCAPE;
     } else if (character_in(character, "abfnrtv")) {
       token = ERE_NAMED_ESCAPE;
     } else if (character_in(character, "().*+?{}|^$[\\]")) {
@@ -508,8 +516,8 @@ static bool scan_backslash(ScannerState *state, TSLexer *lexer) {
 }
 
 typedef struct {
-  enum TokenType delimiter;
-  enum TokenType content;
+  enum Token delimiter;
+  enum Token content;
   int32_t first;
   LexicalMode mode;
 } EreCompoundToken;
@@ -576,16 +584,28 @@ static bool scan_ere_collating_element(
     const int32_t character = lexer->lookahead;
     lexer->advance(lexer, false);
     if (character == marker && lexer->lookahead == ']') {
+      if (valid_symbols[ERE_COMPOUND_CONTENT]) {
+        if (count) return emit(lexer, ERE_COMPOUND_CONTENT);
+        const enum Token closing =
+          marker == '.' ? ERE_DOT_CLOSING : ERE_EQUAL_CLOSING;
+        if (!valid_symbols[closing]) return false;
+        lexer->mark_end(lexer);
+        return emit_mode(state, lexer, LEXICAL_MODE_ERE_BODY, closing);
+      }
       if (count == 0 || (count == 1 && character_in(first, "-]"))) {
         return false;
       }
-      const enum TokenType token =
+      const enum Token token =
         count == 1 ? ERE_COMPOUND_SINGLE : ERE_COMPOUND_MULTI;
       return valid_symbols[token] && emit(lexer, token);
     }
     if (count < 2) {
       count++;
     }
+  }
+  if (count && valid_symbols[ERE_COMPOUND_CONTENT]) {
+    lexer->mark_end(lexer);
+    return emit(lexer, ERE_COMPOUND_CONTENT);
   }
   return false;
 }
@@ -612,7 +632,7 @@ static bool scan_ere_compound_token(
     return false;
   }
   LexicalMode mode = LEXICAL_MODE_ERE_BODY;
-  enum TokenType delimiter = token->delimiter;
+  enum Token delimiter = token->delimiter;
   if (opening) {
     for (size_t i = 1; i < ARRAY_LENGTH(ERE_COMPOUND_TOKENS); i++) {
       if (ERE_COMPOUND_TOKENS[i].first == lexer->lookahead) {
@@ -638,7 +658,7 @@ static bool read_count_digit(TSLexer *lexer) {
 static bool scan_ere_brace(TSLexer *lexer, const bool *valid_symbols) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
-  enum TokenType token =
+  enum Token token =
     read_count_digit(lexer) ? ERE_INTERVAL_OPENING : ERE_LITERAL_BRACE;
   return valid_symbols[token] && emit(lexer, token);
 }
@@ -650,6 +670,11 @@ static bool scan_ere_context(
   bool recovering
 ) {
   if (!recovering) {
+    if (valid_symbols[ERE_SUPPLEMENTARY] && lexer->lookahead >= 0xd800) {
+      if (take_scalar(lexer) < 0x10000) return false;
+      lexer->mark_end(lexer);
+      return emit(lexer, ERE_SUPPLEMENTARY);
+    }
     if (
       lexer->lookahead == '{' &&
       (valid_symbols[ERE_INTERVAL_OPENING] || valid_symbols[ERE_LITERAL_BRACE])
@@ -658,7 +683,9 @@ static bool scan_ere_context(
     if (
       (state->mode == LEXICAL_MODE_ERE_COLLATING ||
         state->mode == LEXICAL_MODE_ERE_EQUIVALENCE) &&
-      (valid_symbols[ERE_COMPOUND_SINGLE] || valid_symbols[ERE_COMPOUND_MULTI])
+      (valid_symbols[ERE_COMPOUND_SINGLE] ||
+        valid_symbols[ERE_COMPOUND_MULTI] ||
+        valid_symbols[ERE_COMPOUND_CONTENT])
     ) {
       return scan_ere_collating_element(state, lexer, valid_symbols);
     }
@@ -680,12 +707,17 @@ static bool scan_ere_context(
     emit_literal_break(state, lexer, valid_symbols);
 }
 
-static bool scan_comment(TSLexer *lexer) {
+static bool comment_part(TSLexer *lexer, const bool *valid) {
+  if (lexer->lookahead == '\n' || lexer->lookahead == 0) {
+    lexer->mark_end(lexer);
+    return valid[COMMENT_END] && emit(lexer, COMMENT_END);
+  }
+  if (!valid[COMMENT_TEXT]) return false;
   do {
     lexer->advance(lexer, false);
   } while (lexer->lookahead != '\n' && lexer->lookahead != 0);
   lexer->mark_end(lexer);
-  return emit(lexer, COMMENT);
+  return emit(lexer, COMMENT_TEXT);
 }
 
 enum LiteralScan { FIND_LITERAL_END, CHECK_ERE_RANGES };
@@ -757,7 +789,7 @@ static unsigned number_shape(TSLexer *lexer, bool mark) {
 
 static bool number_part(unsigned *shape, TSLexer *lexer, const bool *valid) {
   unsigned part = *shape & (0u - *shape);
-  enum TokenType token;
+  enum Token token;
   switch (part) {
     case HAS_INTEGER:
       token = NUMBER_INTEGER;
@@ -3113,15 +3145,31 @@ static bool scan_literal(
 ) {
   if (
     !recovering &&
-    valid_symbols[DUPLICATION_COUNT] &&
+    valid_symbols[COUNT_DIGITS] &&
     state->mode == LEXICAL_MODE_ERE_BODY &&
     (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '\\')
   ) {
-    if (!read_count_digit(lexer)) return emit(lexer, ERROR_SENTINEL);
-    do {
+    if (lexer->lookahead == '\\') {
+      lexer->advance(lexer, false);
       lexer->mark_end(lexer);
-    } while (read_count_digit(lexer));
-    return emit(lexer, DUPLICATION_COUNT);
+      const int32_t first = lexer->lookahead;
+      if (!is_ascii_digit(first)) return emit(lexer, ERROR_SENTINEL);
+      lexer->advance(lexer, false);
+      if (!is_octal_digit(first)) {
+        lexer->mark_end(lexer);
+        return emit(lexer, ERE_UNDEFINED_ESCAPE);
+      }
+      return emit(
+        lexer,
+        is_ascii_digit(read_octal_escape(lexer, first)) ? OCTAL_ESCAPE
+                                                        : ERROR_SENTINEL
+      );
+    }
+    do {
+      lexer->advance(lexer, false);
+    } while (is_ascii_digit(lexer->lookahead));
+    lexer->mark_end(lexer);
+    return emit(lexer, COUNT_DIGITS);
   }
   lexer->mark_end(lexer);
   if (lexer->lookahead == '\\') return scan_backslash(state, lexer);
@@ -3141,6 +3189,8 @@ static bool scan_outside(
   const bool *valid_symbols,
   bool recovering
 ) {
+  if (!recovering && valid_symbols[COMMENT_END])
+    return comment_part(lexer, valid_symbols);
   if (state->number && !recovering)
     return number_part(&state->number, lexer, valid_symbols);
   state->number = 0;
@@ -3148,8 +3198,11 @@ static bool scan_outside(
     return scan_boundary(lexer, &state->boundary, valid_symbols);
   while (is_ascii_blank(lexer->lookahead)) lexer->advance(lexer, true);
   if (lexer->lookahead == '\\') return scan_backslash(state, lexer);
-  if (lexer->lookahead == '#' && valid_symbols[COMMENT])
-    return scan_comment(lexer);
+  if (lexer->lookahead == '#' && valid_symbols[COMMENT_MARKER]) {
+    lexer->advance(lexer, false);
+    lexer->mark_end(lexer);
+    return emit(lexer, COMMENT_MARKER);
+  }
   if (!recovering && boundary_requested(valid_symbols))
     return scan_boundary(lexer, &state->boundary, valid_symbols);
   if (

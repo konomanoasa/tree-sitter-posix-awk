@@ -735,7 +735,9 @@ A comma in a grouped print comment does not create an argument list
 0:9  - 0:10                                 lvalue
 0:9  - 0:10                                   name `x`
 0:11 - 0:13                               operator: and `&&`
-0:14 - 0:17                               comment `# ,`
+0:14 - 0:17                               comment
+0:14 - 0:15                                 "#"
+0:15 - 0:17                                 comment_text ` ,`
 0:17 - 1:0                                newline_opt
 0:17 - 1:0                                  newline
 0:17 - 0:18                                   `\n`

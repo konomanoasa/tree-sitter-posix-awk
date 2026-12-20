@@ -13,7 +13,8 @@ BEGIN {
   (item_list
     (newline_opt
       (newline)
-      (comment)
+      (comment
+        (comment_text))
       (newline))
     (item
       (pattern
@@ -57,7 +58,8 @@ BEGIN {
   (item_list
     (newline_opt
       (newline)
-      (comment)
+      (comment
+        (comment_text))
       (newline))
     (item
       (pattern
@@ -323,21 +325,29 @@ Octal byte sequences keep independent source elements around a range
                               (single_expression
                                 (end_range
                                   (collating_element
-                                    (escape_sequence)))))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      digits: (octal_digits))))))
                             (expression_term
                               (range_expression
                                 (start_range
                                   start: (end_range
                                     (collating_element
-                                      (escape_sequence))))
+                                      (escape_sequence
+                                        (escape_introducer)
+                                        digits: (octal_digits)))))
                                 end: (end_range
                                   (collating_element
-                                    (escape_sequence)))))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      digits: (octal_digits))))))
                             (expression_term
                               (single_expression
                                 (end_range
                                   (collating_element
-                                    (escape_sequence)))))))))))))))))))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      digits: (octal_digits))))))))))))))))))))
 
 ==================
 An empty ERE has no expression node
@@ -1410,34 +1420,50 @@ BEGIN { print /\/\\\.\[\(\*\+\?\{\|\^\$\a\b\f\n\r\t\v\1\12\1234\0000\400\052\057
                                       (escape_sequence))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
                                     (ordinary_character)))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
                                     (ordinary_character)))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
-                                    (escape_sequence)))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      (octal_digits))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere))
                                 (ere_expression
@@ -1630,7 +1656,9 @@ Ordinary characters and complete escapes retain their source ranges
 0:12 - 0:14                         quoted_character `\\\\`
 0:14 - 0:18                     ere_expression
 0:14 - 0:18                       operand: one_char_or_coll_elem_ere
-0:14 - 0:18                         escape_sequence `\\141`
+0:14 - 0:18                         escape_sequence
+0:14 - 0:15                           escape_introducer `\\`
+0:15 - 0:18                           digits: octal_digits `141`
 0:18 - 0:20                     ere_expression
 0:18 - 0:20                       operand: one_char_or_coll_elem_ere
 0:18 - 0:20                         escape_sequence `\\q`
@@ -1742,7 +1770,9 @@ A literal brace permits following blank and octal escape content
                       (ordinary_character)))
                   (ere_expression
                     (one_char_or_coll_elem_ere
-                      (escape_sequence)))
+                      (escape_sequence
+                        (escape_introducer)
+                        (octal_digits))))
                   (ere_expression
                     (one_char_or_coll_elem_ere
                       (ordinary_character))))))))))
@@ -1812,10 +1842,14 @@ Reversed ranges retain literal and escaped endpoints in source order
                                 (start_range
                                   start: (end_range
                                     (collating_element
-                                      (escape_sequence))))
+                                      (escape_sequence
+                                        (escape_introducer)
+                                        digits: (octal_digits)))))
                                 end: (end_range
                                   (collating_element
-                                    (escape_sequence)))))))))))))))))))
+                                    (escape_sequence
+                                      (escape_introducer)
+                                      digits: (octal_digits))))))))))))))))))))
 
 ==================
 Escaped hyphens cannot hide shared range endpoints
@@ -2123,8 +2157,9 @@ BEGIN { print /[[.a\nb.]][[=a\tb=]][[.a\141-].]][[=日\q犬=]]/ }
                                                   (collating_symbol
                                                     (collating_element
                                                       (collating_element_content)
-                                                      (escape_sequence)
-                                                      (collating_element_content)
+                                                      (escape_sequence
+                                                        (escape_introducer)
+                                                        (octal_digits))
                                                       (collating_element_content))))))))))))
                                 (ere_expression
                                   (one_char_or_coll_elem_ere
@@ -2437,7 +2472,9 @@ Collating forms separate raw fragments from adjacent escapes
 0:22 - 0:23                                         "."
 0:23 - 0:31                                         element: collating_element
 0:23 - 0:25                                           escaped_delimiter `\\/`
-0:25 - 0:29                                           escape_sequence `\\141`
+0:25 - 0:29                                           escape_sequence
+0:25 - 0:26                                             escape_introducer `\\`
+0:26 - 0:29                                             digits: octal_digits `141`
 0:29 - 0:31                                           escape_sequence `\\q`
 0:31 - 0:32                                         "."
 0:32 - 0:33                                         "]"
@@ -2950,3 +2987,33 @@ An alternation-only ERE retains its operator without empty branches
 0:3 - 1:0       terminator: terminator
 0:3 - 1:0         newline
 0:3 - 0:4           `\n`
+
+==================
+A count keeps contiguous digits on each side of an octal escape
+:cst
+==================
+/a{12\0603}/
+---
+
+0:0  - 0:12   program
+0:0  - 0:12     item
+0:0  - 0:12       pattern: normal_pattern
+0:0  - 0:12         expr
+0:0  - 0:12           non_unary_expr
+0:0  - 0:12             ere
+0:0  - 0:1                "/"
+0:1  - 0:11               expression: extended_reg_exp
+0:1  - 0:11                 ere_branch
+0:1  - 0:11                   ere_expression
+0:1  - 0:2                      operand: one_char_or_coll_elem_ere
+0:1  - 0:2                        ordinary_character `a`
+0:2  - 0:11                     quantifier: ere_dupl_symbol
+0:2  - 0:3                        "{"
+0:3  - 0:10                       count: duplication_count
+0:3  - 0:5                          count_digits `12`
+0:5  - 0:9                          escape: escape_sequence
+0:5  - 0:6                            escape_introducer `\\`
+0:6  - 0:9                            digits: octal_digits `060`
+0:9  - 0:10                         count_digits `3`
+0:10 - 0:11                       "}"
+0:11 - 0:12               "/"

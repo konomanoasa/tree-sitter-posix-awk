@@ -1580,7 +1580,8 @@ BEGIN {
   (item_list
     (newline_opt
       (newline)
-      (comment)
+      (comment
+        (comment_text))
       (newline))
     (item
       (pattern
@@ -2162,7 +2163,8 @@ BEGIN {
   (item_list
     (newline_opt
       (newline)
-      (comment)
+      (comment
+        (comment_text))
       (newline))
     (item
       (pattern

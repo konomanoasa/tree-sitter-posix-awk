@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-posix-awk";
+import Parser from "tree-sitter";
 import { grammars } from "../scripts/tree-sitter.js";
 import nodeTypes from "../src/node-types.json" with { type: "json" };
 import {
@@ -81,11 +83,13 @@ test("posix_awk: CST helpers preserve byte ranges and exclude CLI diagnostics", 
   assert.equal(tree, cstOutput.trimEnd());
   assert.deepEqual(continuationRanges(tree), [[0, 6, 0, 7]]);
   assert.equal(hasRecovery(tree), false);
-  const comment = "0:0 - 0:13     comment `#Edit: source`";
-  assert.equal(
-    parseCst(`0:0 - 0:13   program\n${comment}`, "#Edit: source", 0),
-    `0:0 - 0:13   program\n${comment}`,
-  );
+  const comment = [
+    "0:0 - 0:13   program",
+    "0:0 - 0:13     comment",
+    '0:0 - 0:1        "#"',
+    "0:1 - 0:13       comment_text `Edit: source`",
+  ].join("\n");
+  assert.equal(parseCst(comment, "#Edit: source", 0), comment);
 });
 
 test("posix_awk: CST helpers reject missing, truncated and misplaced roots", () => {
@@ -268,10 +272,11 @@ test("posix_awk: lexical tokens expose contiguous leaves", () => {
     "and",
     "or",
     "string_content",
-    "escape_sequence",
+    "escape_introducer",
+    "octal_digits",
     "escaped_delimiter",
     "class_name",
-    "duplication_count",
+    "count_digits",
     "quoted_character",
     "collating_element_single",
     "collating_element_multi",
@@ -390,3 +395,15 @@ for (const { name, sizes, source } of scalingWorkloads) {
     });
   }
 }
+
+test("UTF-16 buffer boundaries preserve one regex character", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const source = "/a😀b/ { print }\n";
+  const index = source.indexOf("😀");
+  for (let bufferSize = 2; bufferSize <= index + 2; bufferSize++) {
+    const root = parser.parse(source, null, { bufferSize }).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.equal(root.descendantForIndex(index).text, "😀", source);
+  }
+});

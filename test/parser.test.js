@@ -793,8 +793,7 @@ for (const marker of [".", "="]) {
     (tree) => {
       contains(tree, "element: collating_element\n");
       contains(tree, "collating_element_content `a`");
-      contains(tree, "collating_element_content `é`");
-      contains(tree, "collating_element_content `日`");
+      contains(tree, "collating_element_content `é日`");
       excludes(tree, "collating_element_multi");
     },
   );

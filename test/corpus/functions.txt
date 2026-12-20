@@ -47,10 +47,12 @@ function spaced (first, # first \
       (name)
       (param_list
         (name)
-        (comment)
+        (comment
+          (comment_text))
         (newline_opt
           (newline)
-          (comment)
+          (comment
+            (comment_text))
           (newline)
           (newline))
         (name)
@@ -662,7 +664,9 @@ A bare builtin before a comment does not become a call
 0:2  - 0:8                      non_unary_expr
 0:2  - 0:8                        builtin_func_name `length`
 0:9  - 0:10               "\\"
-1:0  - 1:6                comment `# note`
+1:0  - 1:6                comment
+1:0  - 1:1                  "#"
+1:1  - 1:6                  comment_text ` note`
 1:6  - 2:0                terminator: newline
 1:6  - 1:7                  `\n`
 2:0  - 2:3              unterminated_statement

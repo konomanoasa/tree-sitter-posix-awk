@@ -190,7 +190,7 @@ static int expect_scan_result_at(
   const bool *valid_symbols,
   LexicalMode initial_mode,
   bool expected_scanned,
-  enum TokenType expected_symbol,
+  enum Token expected_symbol,
   size_t expected_token_start,
   size_t expected_token_end,
   LexicalMode expected_mode
@@ -231,7 +231,7 @@ static int expect_scan_result(
   const char *source,
   const bool *valid_symbols,
   bool expected_scanned,
-  enum TokenType expected_symbol,
+  enum Token expected_symbol,
   size_t expected_token_end
 ) {
   return expect_scan_result_at(
@@ -248,7 +248,7 @@ static int expect_scan_result(
 }
 
 static void set_all_symbols_valid(bool *valid_symbols) {
-  for (size_t i = 0; i < TOKEN_TYPE_COUNT; i++) {
+  for (size_t i = 0; i < TOKEN_COUNT; i++) {
     valid_symbols[i] = true;
   }
 }
@@ -257,7 +257,7 @@ static int test_source_token_ranges(void) {
   static const struct {
     const char *name;
     const char *source;
-    enum TokenType token;
+    enum Token token;
     size_t expected_token_end;
   } cases[] = {
     {"getline spelling excludes its target", "getline value", GETLINE_WORD, 7},
@@ -276,7 +276,7 @@ static int test_source_token_ranges(void) {
 
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].token] = true;
     failed |= expect_scan_result(
       cases[i].name,
@@ -288,7 +288,7 @@ static int test_source_token_ranges(void) {
     );
   }
 
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  const bool valid_symbols[TOKEN_COUNT] = {false};
   failed |= expect_scan_result(
     "a function name cannot fall back to an ordinary name",
     "follow(",
@@ -314,15 +314,15 @@ static int test_update_operator_boundaries(void) {
     const char *name;
     const char *source;
     const char *separated_source;
-    enum TokenType composite;
-    enum TokenType single;
+    enum Token composite;
+    enum Token single;
   } cases[] = {
     {"increment", "++x", "+\\\n+x", INCR_OPERATOR, PLUS_OPERATOR},
     {"decrement", "--x", "-\\\n-x", DECR_OPERATOR, MINUS_OPERATOR},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].composite] = true;
     valid_symbols[cases[i].single] = true;
     failed |= expect_scan_result(
@@ -359,14 +359,14 @@ static int test_prefix_operator_boundaries(void) {
     const char *name;
     const char *source;
     const char *separated_source;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {"inequality", "!=x", "!\\\n=x", NOT_OPERATOR},
     {"negated match", "!~x", "!\\\n~x", NOT_OPERATOR},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].token] = true;
     failed |= expect_scan_result(
       cases[i].name,
@@ -402,7 +402,7 @@ static int test_backslash_tokens_by_mode(void) {
     const char *name;
     const char *source;
     LexicalMode mode;
-    enum TokenType token;
+    enum Token token;
     LexicalMode final_mode;
   } cases[] = {
     {"continuation before LF outside literals",
@@ -476,7 +476,7 @@ static int test_backslash_tokens_by_mode(void) {
       STRAY_BACKSLASH,
       LEXICAL_MODE_ERE_CLASS},
   };
-  const bool no_symbols[TOKEN_TYPE_COUNT] = {false};
+  const bool no_symbols[TOKEN_COUNT] = {false};
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
     failed |= expect_scan_result_at(
@@ -491,14 +491,34 @@ static int test_backslash_tokens_by_mode(void) {
       cases[i].final_mode
     );
   }
-  const bool comment_valid[TOKEN_TYPE_COUNT] = {[COMMENT] = true};
+  const bool comment_valid[TOKEN_COUNT] = {[COMMENT_MARKER] = true};
   failed |= expect_scan_result(
-    "comment retains its final backslash",
+    "comment marker stops before the body",
     "# keep \\\n",
     comment_valid,
     true,
-    COMMENT,
-    8
+    COMMENT_MARKER,
+    1
+  );
+  const bool text_valid[TOKEN_COUNT] = {
+    [COMMENT_TEXT] = true,
+    [COMMENT_END] = true
+  };
+  failed |= expect_scan_result(
+    "comment body retains its final backslash",
+    " keep \\\n",
+    text_valid,
+    true,
+    COMMENT_TEXT,
+    7
+  );
+  failed |= expect_scan_result(
+    "line end is outside the comment",
+    "\n",
+    text_valid,
+    true,
+    COMMENT_END,
+    0
   );
   return failed;
 }
@@ -507,8 +527,8 @@ static int test_escape_classification_ignores_expected_tokens(void) {
   static const struct {
     const char *name;
     const char *source;
-    enum TokenType expected;
-    enum TokenType token;
+    enum Token expected;
+    enum Token token;
   } cases[] = {
     {"named escape is not reclassified as undefined",
       "\\n",
@@ -521,11 +541,11 @@ static int test_escape_classification_ignores_expected_tokens(void) {
     {"octal escape is not reclassified as quoted",
       "\\1",
       ERE_QUOTED_ESCAPE,
-      ERE_OCTAL_ESCAPE},
+      OCTAL_ESCAPE},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].expected] = true;
     failed |= expect_scan_result_at(
       cases[i].name,
@@ -535,7 +555,7 @@ static int test_escape_classification_ignores_expected_tokens(void) {
       true,
       cases[i].token,
       0,
-      2,
+      cases[i].token == OCTAL_ESCAPE ? 1 : 2,
       LEXICAL_MODE_ERE_BODY
     );
   }
@@ -543,7 +563,7 @@ static int test_escape_classification_ignores_expected_tokens(void) {
 }
 
 static int test_continued_newline_requires_its_marker(void) {
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {
+  const bool valid_symbols[TOKEN_COUNT] = {
     [CONTINUATION_NEWLINE] = true,
   };
   int failed = 0;
@@ -570,11 +590,11 @@ static int test_continued_newline_requires_its_marker(void) {
 static void test_repeated_continuation_ranges_and_restoration(void) {
   MockLexer mock = make_mock_lexer(" \t\\\n\\\n");
   ScannerState state = {.mode = LEXICAL_MODE_OUTSIDE};
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {
+  const bool valid_symbols[TOKEN_COUNT] = {
     [CONTINUATION_BACKSLASH] = true,
     [CONTINUATION_NEWLINE] = true,
   };
-  const enum TokenType expected_symbols[] = {
+  const enum Token expected_symbols[] = {
     CONTINUATION_BACKSLASH,
     CONTINUATION_NEWLINE,
     CONTINUATION_BACKSLASH,
@@ -631,7 +651,7 @@ static void test_pending_continuation_rejects_changed_boundaries(void) {
     {"\0", 1},
   };
   for (size_t index = 0; index < ARRAY_LENGTH(changed_suffixes); index++) {
-    const bool marker_valid[TOKEN_TYPE_COUNT] = {
+    const bool marker_valid[TOKEN_COUNT] = {
       [CONTINUATION_BACKSLASH] = true,
     };
     MockLexer marker = make_mock_lexer("\\\n");
@@ -644,8 +664,8 @@ static void test_pending_continuation_rejects_changed_boundaries(void) {
     assert(marker.token_end == 1);
     assert(state.mode == LEXICAL_MODE_CONTINUED_NEWLINE);
 
-    bool all_symbols[TOKEN_TYPE_COUNT] = {false};
-    for (size_t symbol = 0; symbol < TOKEN_TYPE_COUNT; symbol++) {
+    bool all_symbols[TOKEN_COUNT] = {false};
+    for (size_t symbol = 0; symbol < TOKEN_COUNT; symbol++) {
       all_symbols[symbol] = true;
     }
     MockLexer changed = make_mock_lexer(changed_suffixes[index].source);
@@ -668,7 +688,7 @@ static void test_pending_continuation_rejects_changed_boundaries(void) {
     assert(restored.token_end == 1);
     assert(state.mode == LEXICAL_MODE_OUTSIDE);
     resume_mock_lexer(&restored);
-    const bool name_valid[TOKEN_TYPE_COUNT] = {[FUNC_NAME_WORD] = true};
+    const bool name_valid[TOKEN_COUNT] = {[FUNC_NAME_WORD] = true};
     assert(tree_sitter_posix_awk_external_scanner_scan(
       &state,
       &restored.lexer,
@@ -685,7 +705,7 @@ static int test_literal_classification(void) {
     const char *name;
     const char *source;
     LexicalMode mode;
-    enum TokenType token;
+    enum Token token;
     size_t end;
     bool accepted;
   } cases[] = {
@@ -720,17 +740,17 @@ static int test_literal_classification(void) {
       ERE_QUOTED_ESCAPE,
       2,
       true},
-    {"ERE octal escape stops after three digits",
+    {"ERE octal prefix before four digits",
       "\\1417",
       LEXICAL_MODE_ERE_BODY,
-      ERE_OCTAL_ESCAPE,
-      4,
+      OCTAL_ESCAPE,
+      1,
       true},
-    {"ERE octal escape stops before nonoctal digit",
+    {"ERE octal prefix before two octal digits and a nonoctal digit",
       "\\178",
       LEXICAL_MODE_ERE_BODY,
-      ERE_OCTAL_ESCAPE,
-      3,
+      OCTAL_ESCAPE,
+      1,
       true},
     {"string escape retains unspecified spelling",
       "\\q",
@@ -738,16 +758,16 @@ static int test_literal_classification(void) {
       STRING_ESCAPE,
       2,
       true},
-    {"string octal escape stops before nonoctal digit",
+    {"string octal prefix leaves its digits for the grammar",
       "\\178",
       LEXICAL_MODE_STRING,
-      STRING_ESCAPE,
-      3,
+      OCTAL_ESCAPE,
+      1,
       true},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].token] = true;
     failed |= expect_scan_result_at(
       cases[i].name,
@@ -765,7 +785,7 @@ static int test_literal_classification(void) {
 }
 
 static int test_blank_skip_token_ranges(void) {
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {[FUNC_NAME_WORD] = true};
+  const bool valid_symbols[TOKEN_COUNT] = {[FUNC_NAME_WORD] = true};
   return expect_scan_result_at(
     "blanks precede a function name",
     "  value(",
@@ -781,7 +801,7 @@ static int test_blank_skip_token_ranges(void) {
 
 static int test_slash_dispatch(void) {
   int failed = 0;
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[DIVISION_SLASH] = true;
   valid_symbols[ERE_OPENING_SLASH] = true;
   failed |= expect_scan_result_at(
@@ -842,7 +862,7 @@ static int test_getline_pipe_lookahead(void) {
     {"logical or is not a getline pipe", "|| getline", false},
   };
   int failed = 0;
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[GETLINE_PIPE] = true;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
     failed |= expect_scan_result(
@@ -862,7 +882,7 @@ static int test_getline_pipe_lookahead(void) {
     {"error mode reads the getline after a pipe", true},
   };
   for (size_t i = 0; i < ARRAY_LENGTH(read_cases); i++) {
-    bool symbols[TOKEN_TYPE_COUNT] = {false};
+    bool symbols[TOKEN_COUNT] = {false};
     if (read_cases[i].recovering) {
       set_all_symbols_valid(symbols);
     }
@@ -896,7 +916,7 @@ static int test_word_boundary_lookahead(void) {
     {"comment prevents function adjacency", "follow\\\n# note\n("},
     {"incomplete continuation prevents function adjacency", "follow\\("},
   };
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {
+  const bool valid_symbols[TOKEN_COUNT] = {
     [FUNC_NAME_WORD] = true,
   };
 
@@ -936,7 +956,7 @@ recognition_outlines(const RecognizerInput *input, size_t *length) {
   return outlines;
 }
 
-static enum TokenType
+static enum Token
 recognize_getline(const char *source, size_t *advances, bool compare_shared) {
   MockLexer mock = make_mock_lexer(source);
   InputProbe probe = {
@@ -967,7 +987,7 @@ recognize_getline(const char *source, size_t *advances, bool compare_shared) {
         token != PROBE_TUPLE &&
         token != PROBE_GETLINE;
   }
-  enum TokenType result = GETLINE_WORD;
+  enum Token result = GETLINE_WORD;
   const bool recognized = input.length && recognizer_parse(&input);
   if (compare_shared && input.length) {
     size_t length = 0;
@@ -1038,7 +1058,7 @@ static int test_getline_operand_lookahead(void) {
   static const struct {
     const char *name;
     const char *source;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
   } cases[] = {
     {"no operand follows at the end", "getline", SELECT_GET},
     {"a terminator is no operand", "getline;", SELECT_GET},
@@ -1265,7 +1285,7 @@ static int test_getline_operand_lookahead(void) {
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
     size_t advances = 0;
-    enum TokenType actual = recognize_getline(cases[i].source, &advances, true);
+    enum Token actual = recognize_getline(cases[i].source, &advances, true);
     if (
       actual != cases[i].expected_symbol || advances > strlen(cases[i].source)
     ) {
@@ -1284,7 +1304,7 @@ static int test_getline_operand_lookahead(void) {
 }
 
 static int test_update_operator_lookahead(void) {
-  const bool valid[TOKEN_TYPE_COUNT] = {[INCR_OPERATOR] = true};
+  const bool valid[TOKEN_COUNT] = {[INCR_OPERATOR] = true};
   int failed = 0;
   failed |= expect_scan_result(
     "a selected postfix update needs no following operand",
@@ -1315,7 +1335,7 @@ static int test_deep_getline_source_lookahead(void) {
   const size_t length = depth * (sizeof(fragment) - 1);
   const struct {
     const char *source;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
   } tails[] = {
     {"x", SELECT_TARGET_GET},
     {"x++++", SELECT_TARGET_GET},
@@ -1333,7 +1353,7 @@ static int test_deep_getline_source_lookahead(void) {
     }
     memcpy(source + length, tails[i].source, strlen(tails[i].source) + 1);
     size_t advances = 0;
-    const enum TokenType actual = recognize_getline(source, &advances, false);
+    const enum Token actual = recognize_getline(source, &advances, false);
     if (actual != tails[i].expected_symbol || advances > strlen(source)) {
       fprintf(
         stderr,
@@ -1352,7 +1372,7 @@ static int test_linear_word_boundary_lookahead(void) {
     const char *name;
     const char *prefix;
     const char *suffix;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
     size_t expected_token_end;
     bool expected_scanned;
   } cases[] = {
@@ -1399,7 +1419,7 @@ static int test_linear_word_boundary_lookahead(void) {
 
     MockLexer mock = make_mock_lexer(source);
     ScannerState state = {.mode = LEXICAL_MODE_OUTSIDE};
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].expected_symbol] = true;
     const bool scanned = tree_sitter_posix_awk_external_scanner_scan(
       &state,
@@ -1438,7 +1458,7 @@ static void test_long_function_name(void) {
   memcpy(source + name_bytes, suffix, sizeof(suffix));
   MockLexer mock = make_mock_lexer(source);
   ScannerState state = {.mode = LEXICAL_MODE_OUTSIDE};
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {[FUNC_NAME_WORD] = true};
+  const bool valid_symbols[TOKEN_COUNT] = {[FUNC_NAME_WORD] = true};
   assert(tree_sitter_posix_awk_external_scanner_scan(
     &state,
     &mock.lexer,
@@ -1455,7 +1475,7 @@ static void test_long_function_name(void) {
 static int test_ere_brace_classification(void) {
   const struct {
     const char *name, *source;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {"a digit starts an interval", "{256}", ERE_INTERVAL_OPENING},
     {"a reversed interval keeps its opening", "{2,1}", ERE_INTERVAL_OPENING},
@@ -1468,7 +1488,7 @@ static int test_ere_brace_classification(void) {
       ERE_INTERVAL_OPENING},
     {"EOF after a brace does not start an interval", "{", ERE_LITERAL_BRACE},
   };
-  const bool valid[TOKEN_TYPE_COUNT] = {
+  const bool valid[TOKEN_COUNT] = {
     [ERE_INTERVAL_OPENING] = true,
     [ERE_LITERAL_BRACE] = true,
   };
@@ -1485,7 +1505,7 @@ static int test_ere_brace_classification(void) {
       1,
       LEXICAL_MODE_ERE_BODY
     );
-  const bool literal_only[TOKEN_TYPE_COUNT] = {[ERE_LITERAL_BRACE] = true};
+  const bool literal_only[TOKEN_COUNT] = {[ERE_LITERAL_BRACE] = true};
   failed |= expect_scan_result_at(
     "an interval cannot become literal when its operand is missing",
     "{2}",
@@ -1510,7 +1530,7 @@ static int test_ere_brace_classification(void) {
 static int test_ere_range_lookahead(void) {
   static const struct {
     const char *name, *source;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {"reversed range keeps the opening slash", "/[z-a]/", ERE_OPENING_SLASH},
     {"descending high bytes keep the opening slash",
@@ -1533,7 +1553,7 @@ static int test_ere_range_lookahead(void) {
     {"incomplete escaped bytes stop at EOF", "/[\\360\\200", ERE_OPENING_SLASH},
   };
   int failed = 0;
-  bool valid[TOKEN_TYPE_COUNT] = {false};
+  bool valid[TOKEN_COUNT] = {false};
   valid[ERE_OPENING_SLASH] = true;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++)
     failed |= expect_scan_result_at(
@@ -1576,7 +1596,7 @@ static int test_ere_range_lookahead(void) {
 
 static int test_ere_state_transitions(void) {
   int failed = 0;
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   valid_symbols[ERE_OPENING_SLASH] = true;
   failed |= expect_scan_result_at(
     "ERE opening enters body mode",
@@ -1705,9 +1725,9 @@ static int test_string_and_comment_modes(void) {
     const char *name;
     const char *source;
     LexicalMode initial_mode;
-    enum TokenType valid;
+    enum Token valid;
     bool expected_scanned;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
     size_t expected_token_start;
     size_t expected_token_end;
     LexicalMode expected_mode;
@@ -1760,7 +1780,7 @@ static int test_string_and_comment_modes(void) {
     {"string end waits for the escape character",
       "\"",
       LEXICAL_MODE_STRING,
-      COMMENT,
+      COMMENT_MARKER,
       false,
       STRING_CLOSING,
       0,
@@ -1769,54 +1789,54 @@ static int test_string_and_comment_modes(void) {
     {"hash inside a string is content",
       "#\"",
       LEXICAL_MODE_STRING,
-      COMMENT,
+      COMMENT_MARKER,
       false,
-      COMMENT,
+      COMMENT_MARKER,
       0,
       0,
       LEXICAL_MODE_STRING},
     {"hash inside an ERE is content",
       "#/",
       LEXICAL_MODE_ERE_BODY,
-      COMMENT,
+      COMMENT_MARKER,
       false,
-      COMMENT,
+      COMMENT_MARKER,
       0,
       0,
       LEXICAL_MODE_ERE_BODY},
-    {"comment spans to its newline",
+    {"marker before a newline",
       "# c\nx",
       LEXICAL_MODE_OUTSIDE,
-      COMMENT,
+      COMMENT_MARKER,
       true,
-      COMMENT,
+      COMMENT_MARKER,
       0,
-      3,
+      1,
       LEXICAL_MODE_OUTSIDE},
-    {"comment spans to EOF",
+    {"marker before the final body",
       "# c",
       LEXICAL_MODE_OUTSIDE,
-      COMMENT,
+      COMMENT_MARKER,
       true,
-      COMMENT,
+      COMMENT_MARKER,
       0,
-      3,
+      1,
       LEXICAL_MODE_OUTSIDE},
     {"blanks precede a comment",
       "  # c\n",
       LEXICAL_MODE_OUTSIDE,
-      COMMENT,
+      COMMENT_MARKER,
       true,
-      COMMENT,
+      COMMENT_MARKER,
       2,
-      5,
+      3,
       LEXICAL_MODE_OUTSIDE},
     {"a quote is not a comment",
       "\"",
       LEXICAL_MODE_OUTSIDE,
-      COMMENT,
+      COMMENT_MARKER,
       false,
-      COMMENT,
+      COMMENT_MARKER,
       0,
       0,
       LEXICAL_MODE_OUTSIDE},
@@ -1824,7 +1844,7 @@ static int test_string_and_comment_modes(void) {
 
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     valid_symbols[cases[i].valid] = true;
     failed |= expect_scan_result_at(
       cases[i].name,
@@ -1839,7 +1859,7 @@ static int test_string_and_comment_modes(void) {
     );
   }
 
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   set_all_symbols_valid(valid_symbols);
   failed |= expect_scan_result_at(
     "raw newline leaves string mode unconsumed in error mode",
@@ -1856,7 +1876,7 @@ static int test_string_and_comment_modes(void) {
 }
 
 static int test_newline_ends_every_literal_mode(void) {
-  const bool break_valid[TOKEN_TYPE_COUNT] = {[LITERAL_BREAK] = true};
+  const bool break_valid[TOKEN_COUNT] = {[LITERAL_BREAK] = true};
   int failed = 0;
   for (
     LexicalMode mode = LEXICAL_MODE_OUTSIDE;
@@ -1898,7 +1918,7 @@ static int test_newline_ends_every_literal_mode(void) {
       mode
     );
   }
-  bool recovery_valid[TOKEN_TYPE_COUNT] = {false};
+  bool recovery_valid[TOKEN_COUNT] = {false};
   set_all_symbols_valid(recovery_valid);
   failed |= expect_scan_result_at(
     "error recovery ends a blank collating payload before a raw newline",
@@ -1911,7 +1931,7 @@ static int test_newline_ends_every_literal_mode(void) {
     0,
     LEXICAL_MODE_OUTSIDE
   );
-  const bool payload_valid[TOKEN_TYPE_COUNT] = {
+  const bool payload_valid[TOKEN_COUNT] = {
     [ERE_COMPOUND_SINGLE] = true,
     [ERE_COMPOUND_MULTI] = true,
     [LITERAL_BREAK] = true,
@@ -1927,7 +1947,7 @@ static int test_newline_ends_every_literal_mode(void) {
     0,
     LEXICAL_MODE_OUTSIDE
   );
-  const bool content_valid[TOKEN_TYPE_COUNT] = {
+  const bool content_valid[TOKEN_COUNT] = {
     [ERE_COMPOUND_CONTENT] = true,
   };
   failed |= expect_scan_result_at(
@@ -1971,7 +1991,7 @@ static int test_error_mode_real_tokens(void) {
     const char *name;
     const char *source;
     bool expected_scanned;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
     size_t expected_token_end;
     LexicalMode expected_mode;
   } cases[] = {
@@ -2029,7 +2049,12 @@ static int test_error_mode_real_tokens(void) {
       ERROR_SENTINEL,
       0,
       LEXICAL_MODE_OUTSIDE},
-    {"error mode emits comment", "# c", true, COMMENT, 3, LEXICAL_MODE_OUTSIDE},
+    {"error mode emits comment",
+      "# c",
+      true,
+      COMMENT_MARKER,
+      1,
+      LEXICAL_MODE_OUTSIDE},
     {"error mode emits string opening",
       "\"a",
       true,
@@ -2042,7 +2067,7 @@ static int test_error_mode_real_tokens(void) {
     const char *name;
     const char *source;
     LexicalMode mode;
-    enum TokenType expected_symbol;
+    enum Token expected_symbol;
   } literal_cases[] = {
     {"error mode keeps a string escape",
       "\\\"x",
@@ -2059,7 +2084,7 @@ static int test_error_mode_real_tokens(void) {
   };
 
   int failed = 0;
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  bool valid_symbols[TOKEN_COUNT] = {false};
   set_all_symbols_valid(valid_symbols);
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
     failed |= expect_scan_result_at(
@@ -2149,7 +2174,7 @@ static void test_lifecycle(void) {
   tree_sitter_posix_awk_external_scanner_destroy(state);
 
   char buffer[TREE_SITTER_SERIALIZATION_BUFFER_SIZE];
-  bool valid_symbols[TOKEN_TYPE_COUNT];
+  bool valid_symbols[TOKEN_COUNT];
   set_all_symbols_valid(valid_symbols);
   MockLexer mock = make_mock_lexer("x");
   tree_sitter_posix_awk_external_scanner_deserialize(NULL, buffer, 0);
@@ -2185,17 +2210,28 @@ static void test_nul_and_eof_are_distinct(void) {
   const char source[] = "#a\0b\n";
   MockLexer comment = make_mock_lexer_bytes(source, sizeof(source) - 1);
   ScannerState state = {0};
-  bool valid_symbols[TOKEN_TYPE_COUNT] = {[COMMENT] = true};
+  bool valid_symbols[TOKEN_COUNT] = {[COMMENT_MARKER] = true};
   assert(tree_sitter_posix_awk_external_scanner_scan(
     &state,
     &comment.lexer,
     valid_symbols
   ));
-  assert(comment.lexer.result_symbol == COMMENT);
+  assert(comment.lexer.result_symbol == COMMENT_MARKER);
+  assert(comment.token_end == 1);
+  valid_symbols[COMMENT_MARKER] = false;
+  valid_symbols[COMMENT_TEXT] = valid_symbols[COMMENT_END] = true;
+  assert(tree_sitter_posix_awk_external_scanner_scan(
+    &state,
+    &comment.lexer,
+    valid_symbols
+  ));
+  assert(comment.lexer.result_symbol == COMMENT_TEXT);
   assert(comment.token_end == 2);
   assert(comment.lexer.lookahead == 0);
   assert(!comment.lexer.eof(&comment.lexer));
 
+  valid_symbols[COMMENT_MARKER] = true;
+  valid_symbols[COMMENT_TEXT] = valid_symbols[COMMENT_END] = false;
   MockLexer eof = make_mock_lexer("");
   assert(!tree_sitter_posix_awk_external_scanner_scan(
     &state,
@@ -2207,7 +2243,7 @@ static void test_nul_and_eof_are_distinct(void) {
 
 static void
 assert_disabled_scan(const char *source, size_t length, LexicalMode mode) {
-  const bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+  const bool valid_symbols[TOKEN_COUNT] = {false};
   const ScannerState initial = {.mode = mode};
   ScannerState state = initial;
   MockLexer mock = make_mock_lexer_bytes(source, length);
@@ -2350,7 +2386,7 @@ static void test_expression_decisions_survive_child_boundaries(void) {
     {.boundary = {.selected = SELECT_GET, .pending = {1, 0}}},
     {.boundary = {.selected = SELECT_TARGET_GET, .pending = {1, 0}}},
   };
-  const bool stages[][TOKEN_TYPE_COUNT] = {
+  const bool stages[][TOKEN_COUNT] = {
     {[SELECT_GET] = true, [SELECT_TARGET_GET] = true},
     {[BEGIN_CHILD] = true},
     {[END_CHILD] = true},
@@ -2369,13 +2405,13 @@ static void test_expression_decisions_survive_child_boundaries(void) {
       states[0].boundary.decision_hash != states[1].boundary.decision_hash
     );
   }
-  const bool roots[][TOKEN_TYPE_COUNT] = {
+  const bool roots[][TOKEN_COUNT] = {
     {[ROOT] = true},
     {[ROOT] = true, [LOCAL_ROOT] = true},
   };
   for (size_t i = 0; i < ARRAY_LENGTH(states); i++) {
     const uint64_t decisions = states[i].boundary.decision_hash;
-    const bool disabled[TOKEN_TYPE_COUNT] = {false};
+    const bool disabled[TOKEN_COUNT] = {false};
     MockLexer mock = make_mock_lexer("x");
     assert(!tree_sitter_posix_awk_external_scanner_scan(
       &states[i],
@@ -2397,7 +2433,7 @@ static int test_local_expression_selection(void) {
   static const struct {
     const char *name, *source;
     bool print;
-    enum TokenType expected;
+    enum Token expected;
   } cases[] = {
     {"ordinary updates stay in grammar", "$x++ + --y", false, LOCAL_ROOT},
     {"nested target without a source stays in grammar",
@@ -2503,7 +2539,7 @@ static int test_local_expression_selection(void) {
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid[TOKEN_TYPE_COUNT] = {false};
+    bool valid[TOKEN_COUNT] = {false};
     valid[cases[i].print ? PRINT_ROOT : ROOT] = true;
     valid[cases[i].print ? LOCAL_PRINT_ROOT : LOCAL_ROOT] = true;
     failed |= expect_scan_result(
@@ -2538,7 +2574,7 @@ static void test_linear_local_expression_lookahead(void) {
   source[offset] = '\0';
   MockLexer mock = make_mock_lexer(source);
   ScannerState state = {0};
-  const bool valid[TOKEN_TYPE_COUNT] = {[ROOT] = true, [LOCAL_ROOT] = true};
+  const bool valid[TOKEN_COUNT] = {[ROOT] = true, [LOCAL_ROOT] = true};
   assert(
     tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, valid)
   );
@@ -2556,7 +2592,7 @@ static void test_expression_boundary_restoration(void) {
   const uint64_t child = UINT64_C(0x1c200000001),
                  sibling = UINT64_C(0x123456789abcdef);
   ScannerState state = {.boundary = {.pending = {child, sibling}}};
-  bool opening[TOKEN_TYPE_COUNT] = {[BEGIN_CHILD] = true};
+  bool opening[TOKEN_COUNT] = {[BEGIN_CHILD] = true};
   for (unsigned i = 0; i < BOUNDARY_RADIX; i++) opening[SAVE_FIRST + i] = true;
   unsigned digits[BOUNDARY_DIGIT_COUNT], count = 0;
   for (;;) {
@@ -2573,19 +2609,19 @@ static void test_expression_boundary_restoration(void) {
     tree_sitter_posix_awk_external_scanner_deserialize(&state, bytes, length);
   }
   assert(state.boundary.active == child);
-  const bool end[TOKEN_TYPE_COUNT] = {[END_CHILD] = true};
+  const bool end[TOKEN_COUNT] = {[END_CHILD] = true};
   MockLexer mock = make_mock_lexer(" + next");
   assert(tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, end));
   assert(mock.token_end == 0 && mock.advance_count == 0);
   while (count) {
-    bool restore[TOKEN_TYPE_COUNT] = {false};
+    bool restore[TOKEN_COUNT] = {false};
     restore[RESTORE_FIRST + digits[--count]] = true;
     assert(
       tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, restore)
     );
     assert(mock.token_end == 0);
   }
-  const bool resume[TOKEN_TYPE_COUNT] = {[RESUME] = true};
+  const bool resume[TOKEN_COUNT] = {[RESUME] = true};
   assert(
     tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, resume)
   );
@@ -2606,7 +2642,7 @@ static void test_reuse_allocator_contract(void) {
   assert(!reuse_fail_next_calloc);
   assert(reuse_live_allocations == 0);
 
-  const bool for_in[TOKEN_TYPE_COUNT] = {
+  const bool for_in[TOKEN_COUNT] = {
     [FOR_IN] = true,
     [ROOT] = true,
     [LOCAL_ROOT] = true,
@@ -2627,7 +2663,7 @@ static int test_collating_payload_classification(void) {
     const char *name;
     const char *source;
     LexicalMode mode;
-    enum TokenType symbol;
+    enum Token symbol;
     size_t end;
     LexicalMode final_mode;
   } cases[] = {
@@ -2682,7 +2718,7 @@ static int test_collating_payload_classification(void) {
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {false};
     if (cases[i].mode == LEXICAL_MODE_ERE_BODY) {
       valid_symbols[ERE_COMPOUND_OPENING] = true;
       valid_symbols[ERE_ESCAPED_COMPOUND_OPENING] = true;
@@ -2712,8 +2748,9 @@ static int test_compound_terminators_do_not_become_content(void) {
     LexicalMode mode;
     bool closing_valid;
     bool scanned;
-    enum TokenType symbol;
+    enum Token symbol;
     LexicalMode final_mode;
+    size_t end;
   } cases[] = {
     {"continuation cannot form a collating terminator",
       ".\\\n]",
@@ -2721,21 +2758,24 @@ static int test_compound_terminators_do_not_become_content(void) {
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_COLLATING},
+      LEXICAL_MODE_ERE_COLLATING,
+      1},
     {"continuation cannot form an equivalence terminator",
       "=\\\n]",
       LEXICAL_MODE_ERE_EQUIVALENCE,
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_EQUIVALENCE},
+      LEXICAL_MODE_ERE_EQUIVALENCE,
+      1},
     {"continuation cannot form a class terminator",
       ":\\\n]",
       LEXICAL_MODE_ERE_CLASS,
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_CLASS},
+      LEXICAL_MODE_ERE_CLASS,
+      1},
 
     {"empty collating symbol cannot hide its terminator",
       ".]",
@@ -2743,67 +2783,76 @@ static int test_compound_terminators_do_not_become_content(void) {
       false,
       false,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_COLLATING},
+      LEXICAL_MODE_ERE_COLLATING,
+      1},
     {"empty equivalence class cannot hide its terminator",
       "=]",
       LEXICAL_MODE_ERE_EQUIVALENCE,
       false,
       false,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_EQUIVALENCE},
+      LEXICAL_MODE_ERE_EQUIVALENCE,
+      1},
     {"collating symbol accepts its terminator",
       ".]",
       LEXICAL_MODE_ERE_COLLATING,
       true,
       true,
       ERE_DOT_CLOSING,
-      LEXICAL_MODE_ERE_BODY},
+      LEXICAL_MODE_ERE_BODY,
+      1},
     {"equivalence class accepts its terminator",
       "=]",
       LEXICAL_MODE_ERE_EQUIVALENCE,
       true,
       true,
       ERE_EQUAL_CLOSING,
-      LEXICAL_MODE_ERE_BODY},
+      LEXICAL_MODE_ERE_BODY,
+      1},
     {"character class accepts its terminator",
       ":]",
       LEXICAL_MODE_ERE_CLASS,
       true,
       true,
       ERE_COLON_CLOSING,
-      LEXICAL_MODE_ERE_BODY},
+      LEXICAL_MODE_ERE_BODY,
+      1},
     {"an equality marker stays content in a collating symbol",
       "=]",
       LEXICAL_MODE_ERE_COLLATING,
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_COLLATING},
+      LEXICAL_MODE_ERE_COLLATING,
+      2},
     {"a dot stays content in an equivalence class",
       ".]",
       LEXICAL_MODE_ERE_EQUIVALENCE,
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_EQUIVALENCE},
+      LEXICAL_MODE_ERE_EQUIVALENCE,
+      2},
     {"a colon stays content in a collating symbol",
       ":]",
       LEXICAL_MODE_ERE_COLLATING,
       true,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_COLLATING},
+      LEXICAL_MODE_ERE_COLLATING,
+      2},
     {"a nonterminating dot stays content",
       ".x",
       LEXICAL_MODE_ERE_COLLATING,
       false,
       true,
       ERE_COMPOUND_CONTENT,
-      LEXICAL_MODE_ERE_COLLATING},
+      LEXICAL_MODE_ERE_COLLATING,
+      2},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
-    bool valid_symbols[TOKEN_TYPE_COUNT] = {[ERE_COMPOUND_CONTENT] = true};
+    bool valid_symbols[TOKEN_COUNT] = {[ERE_COMPOUND_CONTENT] = true};
     valid_symbols[ERE_DOT_CLOSING] = cases[i].closing_valid;
     valid_symbols[ERE_EQUAL_CLOSING] = cases[i].closing_valid;
     valid_symbols[ERE_COLON_CLOSING] = cases[i].closing_valid;
@@ -2815,7 +2864,7 @@ static int test_compound_terminators_do_not_become_content(void) {
       cases[i].scanned,
       cases[i].symbol,
       0,
-      1,
+      cases[i].end,
       cases[i].final_mode
     );
   }

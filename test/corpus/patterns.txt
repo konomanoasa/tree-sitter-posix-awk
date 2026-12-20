@@ -316,7 +316,8 @@ through {}
                 (name))))
           (newline_opt
             (newline)
-            (comment)
+            (comment
+              (comment_text))
             (newline))
           (expr
             (non_unary_expr

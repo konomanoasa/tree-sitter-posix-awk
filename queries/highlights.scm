@@ -1,6 +1,10 @@
 (string_content) @string
 
-(comment) @comment
+(comment
+  [
+    "#"
+    (comment_text)
+  ] @comment)
 
 "\\" @punctuation.special
 
@@ -10,7 +14,9 @@
   (exponent_marker)
   (exponent_sign)
   (literal_suffix)
-  (duplication_count)
+  (count_digits)
+  (duplication_count
+    !escape)
 ] @number
 
 (name) @variable
@@ -236,7 +242,10 @@
 [
   (quoted_character)
   (escaped_delimiter)
-  (escape_sequence)
+  (escape_introducer)
+  (octal_digits)
+  (escape_sequence
+    !digits)
 ] @string.escape
 
 (repetition_modifier) @operator

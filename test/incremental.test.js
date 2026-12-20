@@ -1112,6 +1112,12 @@ for (const { name, before, after, valid } of [
     valid: false,
   },
   {
+    name: "ERE octal escape in a duplication count",
+    before: "BEGIN { print /a{12\\0",
+    after: "603}/ }\n",
+    valid: false,
+  },
+  {
     name: "ERE duplication count",
     before: "BEGIN { print /a{1",
     after: "2}/ }\n",
@@ -1287,3 +1293,9 @@ test("posix_awk: every byte inside a Unicode payload can be deleted and repaired
     }
   }
 });
+
+editHistoryTest(
+  "a comment body can be removed without consuming the following newline",
+  "#text\nBEGIN {}",
+  [{ byte: 1, deleteBytes: 4, insert: "" }],
+);

@@ -24,7 +24,6 @@ export const EXPRESSION = {
 export const FILE_SOURCE_TIER = "additive";
 export const INPUT_PIPE_PRECEDENCE = 13;
 
-// Skipping blanks can bypass the scanner's backslash check.
 const continuationMarker = () => token.immediate("\\");
 
 const signOperator = ($, character) =>
@@ -177,7 +176,7 @@ const ereExpressionRules = (insideGroup) => {
     [name("one_char_or_coll_elem_ere")]: ($) =>
       choice(
         alias($._ordinary_character, $.ordinary_character),
-        alias($._ere_supplementary, $.ordinary_character),
+        alias($._ere_non_ascii, $.ordinary_character),
         ...(insideGroup
           ? []
           : [alias(token.immediate(")"), $.ordinary_character)]),
@@ -328,7 +327,6 @@ for (const print of [false, true]) {
               choice(
                 ...Object.entries(binaryOperators($)).flatMap(
                   ([tier, operators]) =>
-                    // print excludes pipes, the only unary left operands of ^.
                     (print && tier === "comparison") ||
                     (print && unary && tier === "exponentiation")
                       ? []
@@ -745,6 +743,7 @@ const definition = {
     $._ere_closing,
     $._string_opening,
     $._string_closing,
+    $.string_content,
     $._string_escape,
     $._ere_named_escape,
     $._ere_quoted_escape,
@@ -760,7 +759,7 @@ const definition = {
     $._stray_backslash,
     $._ere_interval_opening,
     $._ere_literal_brace,
-    $._ere_supplementary,
+    $._ere_non_ascii,
     $._error_sentinel,
     $._number_boundary,
     $._number_integer,
@@ -1040,9 +1039,6 @@ const definition = {
         field("closing", alias($._string_closing, '"')),
       ),
 
-    string_content: () =>
-      token.immediate(new RustRegex(String.raw`[^"\\\n\x00]+`)),
-
     escape_sequence: ($) => choice($._string_escape, octalEscape($)),
 
     ...twoCharacterTokenRules,
@@ -1179,7 +1175,7 @@ const definition = {
     end_range: ($) =>
       choice(
         alias($._ere_bracket_character, $.collating_element_single),
-        alias($._ere_supplementary, $.collating_element_single),
+        alias($._ere_non_ascii, $.collating_element_single),
         alias($._ere_bracket_literal_open, $.collating_element_single),
         $.collating_element,
         $.collating_symbol,
@@ -1278,7 +1274,10 @@ const definition = {
         $._ere_undefined_escape,
       ),
 
-    _ordinary_character: () => token.immediate(/[^.\x5B\x5C*^$+?{|}()/\n]/),
+    _ordinary_character: () =>
+      token.immediate(
+        new RustRegex(String.raw`[\x01-\x7f&&[^.\x5B\x5C*^$+?{|}()/\n]]`),
+      ),
 
     _ere_close_parenthesis: () => token.immediate(prec(1, ")")),
 
@@ -1288,7 +1287,10 @@ const definition = {
 
     _ere_bracket_hyphen: () => token.immediate("-"),
 
-    _ere_bracket_character: () => token.immediate(/[^\x2D\x2F\x5B\x5C\x5D\n]/),
+    _ere_bracket_character: () =>
+      token.immediate(
+        new RustRegex(String.raw`[\x01-\x7f&&[^\x2D\x2F\x5B\x5C\x5D\n]]`),
+      ),
 
     _ere_compound_meta_character: () => token.immediate(/[\x2D\x5D]/),
 

@@ -342,9 +342,9 @@ static int32_t read_octal_escape(TSLexer *lexer, int32_t first) {
 static int32_t take_scalar(TSLexer *lexer) {
   int32_t first = lexer->lookahead;
   lexer->advance(lexer, false);
-  if (first < 0xd800 || first > 0xdbff) return first;
+  if (first < 0xd800 || first > 0xdfff) return first;
   int32_t low = lexer->lookahead;
-  if (low < 0xdc00 || low > 0xdfff) return first;
+  if (first > 0xdbff || low < 0xdc00 || low > 0xdfff) return -1;
   lexer->advance(lexer, false);
   return 0x10000 + ((first - 0xd800) << 10) + (low - 0xdc00);
 }
@@ -479,8 +479,8 @@ static bool scan_escape(const ScannerState *state, TSLexer *lexer) {
   if (lexer->lookahead == 0 || lexer->lookahead == '\n') {
     return emit(lexer, STRAY_BACKSLASH);
   }
-  const int32_t character = lexer->lookahead;
-  lexer->advance(lexer, false);
+  const int32_t character = take_scalar(lexer);
+  if (character < 0) return false;
   if (is_octal_digit(character)) return emit(lexer, OCTAL_ESCAPE);
   lexer->mark_end(lexer);
   enum Token token = STRING_ESCAPE;
@@ -581,8 +581,8 @@ static bool scan_ere_collating_element(
     lexer->lookahead != '\\'
   ) {
     lexer->mark_end(lexer);
-    const int32_t character = lexer->lookahead;
-    lexer->advance(lexer, false);
+    const int32_t character = take_scalar(lexer);
+    if (character < 0) return false;
     if (character == marker && lexer->lookahead == ']') {
       if (valid_symbols[ERE_COMPOUND_CONTENT]) {
         if (count) return emit(lexer, ERE_COMPOUND_CONTENT);
@@ -670,10 +670,10 @@ static bool scan_ere_context(
   bool recovering
 ) {
   if (!recovering) {
-    if (valid_symbols[ERE_SUPPLEMENTARY] && lexer->lookahead >= 0xd800) {
-      if (take_scalar(lexer) < 0x10000) return false;
+    if (valid_symbols[ERE_NON_ASCII] && lexer->lookahead >= 0x80) {
+      if (take_scalar(lexer) < 0) return false;
       lexer->mark_end(lexer);
-      return emit(lexer, ERE_SUPPLEMENTARY);
+      return emit(lexer, ERE_NON_ASCII);
     }
     if (
       lexer->lookahead == '{' &&
@@ -714,7 +714,7 @@ static bool comment_part(TSLexer *lexer, const bool *valid) {
   }
   if (!valid[COMMENT_TEXT]) return false;
   do {
-    lexer->advance(lexer, false);
+    if (take_scalar(lexer) < 0) return false;
   } while (lexer->lookahead != '\n' && lexer->lookahead != 0);
   lexer->mark_end(lexer);
   return emit(lexer, COMMENT_TEXT);
@@ -3179,6 +3179,18 @@ static bool scan_literal(
     return scan_ere_context(state, lexer, valid_symbols, recovering);
   if (lexer->lookahead == '"' && valid_symbols[STRING_CLOSING])
     return emit_delimiter(state, lexer, LEXICAL_MODE_OUTSIDE, STRING_CLOSING);
+  if (!recovering && valid_symbols[STRING_CONTENT] && lexer->lookahead != 0) {
+    while (
+      lexer->lookahead != '"' &&
+      lexer->lookahead != '\\' &&
+      lexer->lookahead != '\n' &&
+      lexer->lookahead != 0
+    ) {
+      if (take_scalar(lexer) < 0) return false;
+    }
+    lexer->mark_end(lexer);
+    return emit(lexer, STRING_CONTENT);
+  }
   return skip_blanks_before_newline(lexer, NULL) &&
     emit_literal_break(state, lexer, valid_symbols);
 }

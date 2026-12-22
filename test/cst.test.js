@@ -52,6 +52,41 @@ const cstOutput = [
   "",
 ].join("\n");
 
+test("posix_awk: comments, strings and regexes reject malformed input and preserves U+FFFD", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const [before, after] of [
+    ["#a", "b\n"],
+    ['"a', 'b"'],
+    ['"\\', '"'],
+    ["/a", "b/"],
+    ["/[", "]/"],
+    ["/\\", "/"],
+    ["/[[.", ".]]/"],
+  ]) {
+    const bytes = Buffer.concat([
+      Buffer.from(before),
+      Buffer.from([0xff]),
+      Buffer.from(after),
+    ]);
+    assert.equal(parse(bytes).status, 1);
+    const source = `${before}\uFFFD${after}`;
+    assert.equal(parse(source).status, 0);
+    for (const unit of ["\uD800", "\uDC00"]) {
+      assert.equal(
+        parser.parse(`${before}${unit}${after}`).rootNode.hasError,
+        true,
+      );
+    }
+    assert.equal(
+      parser.parse(`${before}😀${after}`, null, {
+        bufferSize: before.length + 2,
+      }).rootNode.hasError,
+      false,
+    );
+  }
+});
+
 test("posix_awk: C locale parsing conditions are independent of the process locale", () => {
   const previous = process.env.LC_ALL;
   const sources = [

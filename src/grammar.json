@@ -1848,13 +1848,6 @@
         }
       ]
     },
-    "string_content": {
-      "type": "IMMEDIATE_TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "[^\"\\\\\\n\\x00]+"
-      }
-    },
     "escape_sequence": {
       "type": "CHOICE",
       "members": [
@@ -2161,7 +2154,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_ere_supplementary"
+            "name": "_ere_non_ascii"
           },
           "named": true,
           "value": "ordinary_character"
@@ -2427,7 +2420,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_ere_supplementary"
+            "name": "_ere_non_ascii"
           },
           "named": true,
           "value": "ordinary_character"
@@ -3270,7 +3263,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_ere_supplementary"
+            "name": "_ere_non_ascii"
           },
           "named": true,
           "value": "collating_element_single"
@@ -3748,7 +3741,7 @@
       "type": "IMMEDIATE_TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[^.\\x5B\\x5C*^$+?{|}()/\\n]"
+        "value": "[\\x01-\\x7f&&[^.\\x5B\\x5C*^$+?{|}()/\\n]]"
       }
     },
     "_ere_close_parenthesis": {
@@ -3795,7 +3788,7 @@
       "type": "IMMEDIATE_TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[^\\x2D\\x2F\\x5B\\x5C\\x5D\\n]"
+        "value": "[\\x01-\\x7f&&[^\\x2D\\x2F\\x5B\\x5C\\x5D\\n]]"
       }
     },
     "_ere_compound_meta_character": {
@@ -11222,6 +11215,10 @@
     },
     {
       "type": "SYMBOL",
+      "name": "string_content"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_string_escape"
     },
     {
@@ -11285,7 +11282,7 @@
     },
     {
       "type": "SYMBOL",
-      "name": "_ere_supplementary"
+      "name": "_ere_non_ascii"
     },
     {
       "type": "SYMBOL",

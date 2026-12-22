@@ -1,5 +1,5 @@
 NAME := tree-sitter-posix-awk
-VERSION := 0.26.0
+VERSION := 0.27.0
 DESCRIPTION := Tree-sitter grammar for POSIX awk.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-posix-awk
 

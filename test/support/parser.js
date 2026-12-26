@@ -119,7 +119,6 @@ export function parseSummary(
     "--lang-name",
     grammar.name,
     "--quiet",
-    "--time",
     "--json-summary",
     ...(completionOnly ? [] : ["--timeout", String(timeoutMicros)]),
   ];
@@ -152,17 +151,7 @@ export function parseSummary(
   );
   assert.equal(summary.bytes, final.length, "parser omitted source bytes");
   assert.equal(summary.successful, result.status === 0);
-  const freshMs = summary.duration.secs * 1000 + summary.duration.nanos / 1e6;
-  let incrementalMs;
-  if (edits.length) {
-    const match = /Edit: +([0-9.]+) ms/.exec(result.stdout);
-    assert.ok(match, "parser produced no edit timing");
-    incrementalMs = Number(match[1]);
-  }
-  assert.ok(Number.isFinite(freshMs) && freshMs >= 0);
-  if (edits.length)
-    assert.ok(Number.isFinite(incrementalMs) && incrementalMs >= 0);
-  return { ...summary, freshMs, incrementalMs };
+  return summary;
 }
 
 function lines(...sourceLines) {

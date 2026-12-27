@@ -100,7 +100,7 @@ const ereRangeExpressionWith = ($, startRange) =>
   );
 
 const initialFollowListRules = (prefix, firstElement) => {
-  const name = (part) => `_initial_${prefix}_${part}`;
+  const name = (part) => `initial_${prefix}_${part}`;
   return {
     [name("follow_list")]: ($) =>
       seq(
@@ -224,6 +224,11 @@ const rawNewlines = ($) => repeat1($.newline);
 
 const listElementTail = ($, element) =>
   seq(",", afterOptionalNewline($, element));
+
+const bareFunctionName = ($) => alias("length", $.builtin_func_name);
+
+const calledFunctionName = ($) =>
+  choice($.func_name, $.builtin_func_name, bareFunctionName($));
 
 const boundaryKinds = [
   "atom",
@@ -368,13 +373,13 @@ for (const print of [false, true]) {
                 ),
                 seq(
                   $._select_atom,
-                  choice($.number, $.string, $.ere, $.builtin_func_name),
+                  choice($.number, $.string, $.ere, bareFunctionName($)),
                 ),
                 $.lvalue,
                 seq($._select_group, "(", $._child_expr, ")"),
                 seq(
                   $._select_call,
-                  choice($.func_name, $.builtin_func_name),
+                  calledFunctionName($),
                   "(",
                   optional(alias($._boundary_arguments, $.expr_list)),
                   ")",
@@ -642,12 +647,12 @@ Object.assign(localRules, {
       $.number,
       $.string,
       $.ere,
-      $.builtin_func_name,
+      bareFunctionName($),
       seq("(", localNode($, "expr"), ")"),
       prec(
         1,
         seq(
-          choice($.func_name, $.builtin_func_name),
+          calledFunctionName($),
           "(",
           optional(localNode($, "expr_list")),
           ")",
@@ -707,9 +712,9 @@ Object.assign(localRules, {
     ),
 });
 
-function octalEscape($) {
+function octalEscape($, introducer) {
   return seq(
-    alias($._octal_escape, $.escape_introducer),
+    alias(introducer, $.escape_introducer),
     field("digits", $.octal_digits),
   );
 }
@@ -756,7 +761,6 @@ const definition = {
     continuationMarker(),
     $._continuation_newline,
     $._literal_break,
-    $._stray_backslash,
     $._ere_interval_opening,
     $._ere_literal_brace,
     $._ere_non_ascii,
@@ -770,6 +774,8 @@ const definition = {
     $._number_exponent,
     $._number_suffix,
     $._count_digits,
+    $._count_octal_escape,
+    $._count_digit_escape,
   ],
 
   word: ($) => $.name,
@@ -781,6 +787,7 @@ const definition = {
         ...tokens.reservedWords.membership,
       ].map((word) => $[`${word.toLowerCase()}_keyword`]),
       $.builtin_func_name,
+      "length",
     ],
   },
 
@@ -1000,7 +1007,12 @@ const definition = {
 
     func_name: ($) => $._func_name_word,
 
-    builtin_func_name: () => token(choice(...tokens.reservedWords.builtin)),
+    builtin_func_name: () =>
+      token(
+        choice(
+          ...tokens.reservedWords.builtin.filter((name) => name !== "length"),
+        ),
+      ),
 
     name: () => /[A-Za-z_][A-Za-z0-9_]*/,
 
@@ -1039,7 +1051,8 @@ const definition = {
         field("closing", alias($._string_closing, '"')),
       ),
 
-    escape_sequence: ($) => choice($._string_escape, octalEscape($)),
+    escape_sequence: ($) =>
+      choice($._string_escape, octalEscape($, $._octal_escape)),
 
     ...twoCharacterTokenRules,
 
@@ -1096,8 +1109,8 @@ const definition = {
       const escapedDigit = field(
         "escape",
         choice(
-          alias($.ere_octal_escape_sequence, $.escape_sequence),
-          alias($.ere_undefined_escape_sequence, $.escape_sequence),
+          alias($.count_octal_escape_sequence, $.escape_sequence),
+          alias($._count_digit_escape, $.escape_sequence),
         ),
       );
       return choice(
@@ -1109,6 +1122,8 @@ const definition = {
         ),
       );
     },
+
+    count_octal_escape_sequence: ($) => octalEscape($, $._count_octal_escape),
 
     _ere_interval: ($) =>
       seq(
@@ -1139,8 +1154,8 @@ const definition = {
       seq(
         choice(
           $.follow_list,
-          alias($._initial_close_follow_list, $.follow_list),
-          alias($._initial_hyphen_follow_list, $.follow_list),
+          alias($.initial_close_follow_list, $.follow_list),
+          alias($.initial_hyphen_follow_list, $.follow_list),
         ),
         optional(ereClosingHyphen($)),
       ),
@@ -1168,9 +1183,14 @@ const definition = {
 
     start_range: ($) =>
       seq(
-        field("start", $.end_range),
+        field(
+          "start",
+          choice($.end_range, alias($.equivalence_start, $.end_range)),
+        ),
         field("operator", $._ere_bracket_hyphen),
       ),
+
+    equivalence_start: ($) => $.equivalence_class,
 
     end_range: ($) =>
       choice(
@@ -1260,7 +1280,7 @@ const definition = {
 
     ere_named_escape_sequence: ($) => $._ere_named_escape,
 
-    ere_octal_escape_sequence: ($) => octalEscape($),
+    ere_octal_escape_sequence: ($) => octalEscape($, $._octal_escape),
 
     octal_digits: () => token.immediate(/[0-7]{1,3}/),
 
@@ -1270,7 +1290,7 @@ const definition = {
       choice(
         $._ere_named_escape,
         $._ere_quoted_escape,
-        octalEscape($),
+        octalEscape($, $._octal_escape),
         $._ere_undefined_escape,
       ),
 

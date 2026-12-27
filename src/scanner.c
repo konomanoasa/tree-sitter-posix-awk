@@ -31,9 +31,7 @@ typedef enum {
   LEXICAL_MODE_CONTINUED_NEWLINE,
 } LexicalMode;
 
-#ifndef BOUNDARY_CACHE_CAPACITY
-#define BOUNDARY_CACHE_CAPACITY 32
-#endif
+enum { BOUNDARY_CACHE_CAPACITY = 32 };
 
 enum {
   STATE_VALUES_OFFSET = 5,
@@ -63,16 +61,14 @@ typedef struct {
   size_t children[2];
 } BoundaryTree;
 
-enum BoundaryPhase { BOUNDARY_READY, BOUNDARY_SAVING };
 typedef struct {
   uint64_t active, pending[2], next, carry;
-  enum BoundaryPhase phase;
   unsigned selected;
-  bool unary, print;
+  bool saving, unary, print;
   uint64_t decision_hash;
   unsigned cache_count, cache_index;
   uint32_t cache_repeats, cache_delta;
-  BoundaryOutline cache[BOUNDARY_CACHE_CAPACITY + 1];
+  BoundaryOutline cache[BOUNDARY_CACHE_CAPACITY];
 } BoundaryState;
 
 static void boundary_reset(BoundaryState *state, uint64_t active) {
@@ -349,12 +345,19 @@ static int32_t take_scalar(TSLexer *lexer) {
   return 0x10000 + ((first - 0xd800) << 10) + (low - 0xdc00);
 }
 
+static bool skip_escaped_return(TSLexer *lexer) {
+  if (lexer->lookahead != '\r') return false;
+  lexer->advance(lexer, false);
+  return true;
+}
+
 static EreCharacter read_ere_unit(TSLexer *lexer) {
   int32_t value = lexer->lookahead;
   if (lexer->eof(lexer) || value == 0 || value == '\n' || value == '/')
     return (EreCharacter){.value = ERE_END};
   value = take_scalar(lexer);
   if (value != '\\') return (EreCharacter){.value = value};
+  skip_escaped_return(lexer);
   value = lexer->lookahead;
   if (lexer->eof(lexer) || value == 0 || value == '\n')
     return (EreCharacter){.value = ERE_END};
@@ -424,7 +427,7 @@ static bool check_ere_bracket(EreReader *reader) {
         next = read_ere_member(reader);
         have_next = true;
         if (!next.quoted && character_in(next.value, ".=:")) {
-          class = next.value != '.';
+          class = next.value == ':';
           if (!skip_ere_form(reader, next.value)) return true;
           have_next = false;
         }
@@ -475,16 +478,31 @@ static bool scan_slash_start(
   return emit_mode(state, lexer, LEXICAL_MODE_ERE_BODY, token);
 }
 
+static bool is_rejected_control(int32_t character) {
+  return (character > 0 && character < 0x07) ||
+    (character > 0x0d && character < ' ') ||
+    character == 0x7f;
+}
+
 static bool scan_escape(const ScannerState *state, TSLexer *lexer) {
-  if (lexer->lookahead == 0 || lexer->lookahead == '\n') {
-    return emit(lexer, STRAY_BACKSLASH);
+  const bool ere = is_ere_mode(state->mode);
+  const bool strict = skip_escaped_return(lexer) || !ere;
+  if (
+    lexer->lookahead == 0 ||
+    lexer->lookahead == '\n' ||
+    (strict && is_rejected_control(lexer->lookahead))
+  ) {
+    return emit(lexer, ERROR_SENTINEL);
+  }
+  if (is_octal_digit(lexer->lookahead)) {
+    lexer->mark_end(lexer);
+    return emit(lexer, OCTAL_ESCAPE);
   }
   const int32_t character = take_scalar(lexer);
   if (character < 0) return false;
-  if (is_octal_digit(character)) return emit(lexer, OCTAL_ESCAPE);
   lexer->mark_end(lexer);
   enum Token token = STRING_ESCAPE;
-  if (is_ere_mode(state->mode)) {
+  if (ere) {
     if (character == '/') {
       token = ERE_ESCAPED_DELIMITER;
     } else if (character_in(character, "abfnrtv")) {
@@ -503,7 +521,7 @@ static bool scan_backslash(ScannerState *state, TSLexer *lexer) {
   lexer->mark_end(lexer);
   if (state->mode == LEXICAL_MODE_OUTSIDE) {
     if (lexer->lookahead != '\n') {
-      return emit(lexer, STRAY_BACKSLASH);
+      return emit(lexer, ERROR_SENTINEL);
     }
     return emit_mode(
       state,
@@ -595,9 +613,7 @@ static bool scan_ere_collating_element(
       if (count == 0 || (count == 1 && character_in(first, "-]"))) {
         return false;
       }
-      const enum Token token =
-        count == 1 ? ERE_COMPOUND_SINGLE : ERE_COMPOUND_MULTI;
-      return valid_symbols[token] && emit(lexer, token);
+      return emit(lexer, count == 1 ? ERE_COMPOUND_SINGLE : ERE_COMPOUND_MULTI);
     }
     if (count < 2) {
       count++;
@@ -625,12 +641,7 @@ static bool scan_ere_compound_token(
   if (!terminates) {
     return valid_symbols[token->content] && emit(lexer, token->content);
   }
-  if (
-    !valid_symbols[token->delimiter] &&
-    !(opening && valid_symbols[ERE_ESCAPED_COMPOUND_OPENING])
-  ) {
-    return false;
-  }
+  if (!valid_symbols[token->delimiter]) return false;
   LexicalMode mode = LEXICAL_MODE_ERE_BODY;
   enum Token delimiter = token->delimiter;
   if (opening) {
@@ -647,7 +658,31 @@ static bool scan_ere_compound_token(
       delimiter = ERE_ESCAPED_COMPOUND_OPENING;
     }
   }
-  return valid_symbols[delimiter] && emit_mode(state, lexer, mode, delimiter);
+  return emit_mode(state, lexer, mode, delimiter);
+}
+
+static bool scan_count(TSLexer *lexer) {
+  if (is_ascii_digit(lexer->lookahead)) {
+    do {
+      lexer->advance(lexer, false);
+    } while (is_ascii_digit(lexer->lookahead));
+    lexer->mark_end(lexer);
+    return emit(lexer, COUNT_DIGITS);
+  }
+  lexer->advance(lexer, false);
+  skip_escaped_return(lexer);
+  lexer->mark_end(lexer);
+  const int32_t first = lexer->lookahead;
+  if (is_ascii_digit(first)) {
+    lexer->advance(lexer, false);
+    if (!is_octal_digit(first)) {
+      lexer->mark_end(lexer);
+      return emit(lexer, COUNT_DIGIT_ESCAPE);
+    }
+    if (is_ascii_digit(read_octal_escape(lexer, first)))
+      return emit(lexer, COUNT_OCTAL_ESCAPE);
+  }
+  return emit(lexer, ERROR_SENTINEL);
 }
 
 static bool read_count_digit(TSLexer *lexer) {
@@ -675,16 +710,12 @@ static bool scan_ere_context(
       lexer->mark_end(lexer);
       return emit(lexer, ERE_NON_ASCII);
     }
-    if (
-      lexer->lookahead == '{' &&
-      (valid_symbols[ERE_INTERVAL_OPENING] || valid_symbols[ERE_LITERAL_BRACE])
-    )
+    if (lexer->lookahead == '{' && valid_symbols[ERE_LITERAL_BRACE])
       return scan_ere_brace(lexer, valid_symbols);
     if (
       (state->mode == LEXICAL_MODE_ERE_COLLATING ||
         state->mode == LEXICAL_MODE_ERE_EQUIVALENCE) &&
       (valid_symbols[ERE_COMPOUND_SINGLE] ||
-        valid_symbols[ERE_COMPOUND_MULTI] ||
         valid_symbols[ERE_COMPOUND_CONTENT])
     ) {
       return scan_ere_collating_element(state, lexer, valid_symbols);
@@ -707,12 +738,11 @@ static bool scan_ere_context(
     emit_literal_break(state, lexer, valid_symbols);
 }
 
-static bool comment_part(TSLexer *lexer, const bool *valid) {
+static bool comment_part(TSLexer *lexer) {
   if (lexer->lookahead == '\n' || lexer->lookahead == 0) {
     lexer->mark_end(lexer);
-    return valid[COMMENT_END] && emit(lexer, COMMENT_END);
+    return emit(lexer, COMMENT_END);
   }
-  if (!valid[COMMENT_TEXT]) return false;
   do {
     if (take_scalar(lexer) < 0) return false;
   } while (lexer->lookahead != '\n' && lexer->lookahead != 0);
@@ -729,7 +759,10 @@ static bool skip_literal(TSLexer *lexer, enum LiteralScan scan) {
     if (!check_ere_ranges(lexer) || lexer->lookahead != '/') return false;
   } else {
     while (lexer->lookahead != delimiter) {
-      if (lexer->lookahead == '\\') lexer->advance(lexer, false);
+      if (lexer->lookahead == '\\') {
+        lexer->advance(lexer, false);
+        skip_escaped_return(lexer);
+      }
       if (lexer->lookahead == 0 || lexer->lookahead == '\n') return false;
       lexer->advance(lexer, false);
     }
@@ -1022,7 +1055,7 @@ static int probe_token(InputProbe *probe, bool expect_operand) {
     if (word == WORD_MEMBERSHIP) {
       return PROBE_MEMBERSHIP;
     }
-    if (word != WORD_NAME && word != WORD_BUILTIN) {
+    if (word == WORD_KEYWORD) {
       return PROBE_END;
     }
     const WordAtom atom = word_atom(lexer, word);
@@ -1592,8 +1625,7 @@ static Continuation continuation(
       lvalue &&
       (left & SIGNATURE_POSTFIX) &&
       !(left & SIGNATURE_TARGET_END) &&
-      minimum <= EXPR_POSTFIX &&
-      EXPR_POSTFIX <= ceiling,
+      minimum <= EXPR_POSTFIX,
     .eligible = minimum <= precedence &&
       precedence <= ceiling &&
       (precedence != EXPR_ASSIGNMENT || lvalue),
@@ -2443,11 +2475,11 @@ done:
   return accepted;
 }
 
-#ifndef RECOGNIZER_WORK_FACTOR
-#define RECOGNIZER_WORK_FACTOR 8
-#endif
+enum { RECOGNIZER_WORK_FACTOR = 8, RECOGNIZER_RESUME_FACTOR = 32 };
 
-enum { RECOGNIZER_RESUME_FACTOR = 32 };
+static size_t saturating_product(size_t a, size_t b) {
+  return a && b > SIZE_MAX / a ? SIZE_MAX : a * b;
+}
 
 static bool recognizer_extend(Recognizer *parser) {
   if (parser->checked) return false;
@@ -2455,9 +2487,7 @@ static bool recognizer_extend(Recognizer *parser) {
   size_t generated = 0;
   parser->feasible = shared_recognize(parser->input, false, &generated);
   if (!parser->feasible) return false;
-  parser->remaining = generated > SIZE_MAX / RECOGNIZER_RESUME_FACTOR
-    ? SIZE_MAX
-    : generated * RECOGNIZER_RESUME_FACTOR;
+  parser->remaining = saturating_product(generated, RECOGNIZER_RESUME_FACTOR);
   parser->exhausted = false;
   return true;
 }
@@ -2470,13 +2500,10 @@ static bool recognizer_parse(RecognizerInput *input) {
   parser.sources = ts_calloc(input->length, sizeof(*parser.sources));
   parser.alternatives = ts_calloc(input->length, sizeof(*parser.alternatives));
   bool result = false;
-  size_t limit = input->length > SIZE_MAX / (input->length ? input->length : 1)
-    ? SIZE_MAX
-    : input->length * input->length;
-  limit = RECOGNIZER_WORK_FACTOR && limit > SIZE_MAX / RECOGNIZER_WORK_FACTOR
-    ? SIZE_MAX
-    : limit * RECOGNIZER_WORK_FACTOR;
-  parser.remaining = limit;
+  parser.remaining = saturating_product(
+    saturating_product(input->length, input->length),
+    RECOGNIZER_WORK_FACTOR
+  );
   if (
     !parser.frames || !parser.choices || !parser.sources || !parser.alternatives
   )
@@ -2522,7 +2549,6 @@ static bool recognizer_parse(RecognizerInput *input) {
     }
     if (
       parser.valid &&
-      !parser.depth &&
       parser.value.end == input->length &&
       (!input->expected || input->expected == value_signature(parser.value))
     ) {
@@ -2620,7 +2646,7 @@ static bool cache_period(
 ) {
   size_t best_period = 0, best_repeats = 0, best_covered = 0;
   uint32_t best_delta = 0;
-  unsigned best_shifts[BOUNDARY_CACHE_CAPACITY + 1] = {0};
+  unsigned best_shifts[BOUNDARY_CACHE_CAPACITY] = {0};
   for (
     size_t period = 1;
     period <= BOUNDARY_CACHE_CAPACITY && period * 2 <= length;
@@ -2628,13 +2654,9 @@ static bool cache_period(
   ) {
     const uint64_t head = parser->tree[order[0] - 1].outline.descriptor;
     const uint64_t next = parser->tree[order[period] - 1].outline.descriptor;
-    if (
-      descriptor_signature(head) != descriptor_signature(next) ||
-      descriptor_length(head) <= descriptor_length(next)
-    )
-      continue;
+    if (descriptor_signature(head) != descriptor_signature(next)) continue;
     const uint32_t delta = descriptor_length(head) - descriptor_length(next);
-    unsigned shifts[BOUNDARY_CACHE_CAPACITY + 1] = {0};
+    unsigned shifts[BOUNDARY_CACHE_CAPACITY] = {0};
     bool periodic = true;
     for (size_t i = 0; i < period && periodic; i++) {
       const BoundaryOutline a = parser->tree[order[i] - 1].outline;
@@ -2714,7 +2736,6 @@ static bool cache_period(
 static void
 cache_boundary(BoundaryState *state, const RecognizerInput *parser) {
   cache_clear(state);
-  if (!BOUNDARY_CACHE_CAPACITY) return;
   if (parser->tree_count > SIZE_MAX / 2 / sizeof(size_t) - 1) return;
   size_t *order = ts_calloc(parser->tree_count * 2 + 2, sizeof(*order));
   if (!order) return;
@@ -2734,9 +2755,8 @@ cache_boundary(BoundaryState *state, const RecognizerInput *parser) {
         BoundaryOutline *last = &state->cache[state->cache_count - 1];
         const uint32_t count = descriptor_length(last->descriptor);
         const uint32_t left = descriptor_length(last->children[0]);
-        const uint64_t delta = count > left ? count - left : 0;
+        const uint64_t delta = count - left;
         if (
-          delta &&
           delta * last->repeat < left &&
           outline.descriptor == last->descriptor - delta * last->repeat &&
           outline.children[0] == last->children[0] - delta * last->repeat &&
@@ -2795,7 +2815,13 @@ take_boundary(BoundaryState *state, uint64_t requested, BoundaryOutline *node) {
   return true;
 }
 
-static void collect_expression(
+static bool starts_operand(int token) {
+  return token == '+' ||
+    token == '-' ||
+    probe_precedence(token) == EXPR_CONCATENATION;
+}
+
+static bool collect_expression(
   InputProbe *input,
   RecognizerInput *parser,
   size_t count,
@@ -2813,6 +2839,7 @@ static void collect_expression(
       (print && !count && !questions && (token == '>' || token == '|'))
     )
       break;
+    if (expect_operand && !starts_operand(token)) return false;
     if (token == '?') questions++;
     if (token == ':' && questions) questions--;
     recognizer_add_token(parser, token);
@@ -2822,6 +2849,7 @@ static void collect_expression(
         token != PROBE_TUPLE &&
         token != PROBE_GETLINE;
   }
+  return !expect_operand;
 }
 
 static unsigned
@@ -2894,9 +2922,8 @@ static bool select_boundary(TSLexer *lexer, BoundaryState *state) {
   };
   BoundaryOutline selected = {0};
   if (!take_boundary(state, requested, &selected)) {
-    collect_expression(&input, &parser, count, state->print);
     if (
-      parser.length &&
+      collect_expression(&input, &parser, count, state->print) &&
       (!count || parser.length == count) &&
       !input.failed &&
       !parser.failed &&
@@ -2928,24 +2955,11 @@ static bool restoring_requested(const bool *valid) {
   return restoring;
 }
 
-static bool root_requested(const bool *valid) {
-  return valid[ROOT] ||
-    valid[PRINT_ROOT] ||
-    valid[FOR_IN] ||
-    valid[PRINT_ARGUMENTS] ||
-    valid[LOCAL_ROOT] ||
-    valid[LOCAL_PRINT_ROOT];
-}
-
 static bool boundary_requested(const bool *valid) {
   for (unsigned i = ROOT; i <= LOCAL_PRINT_ROOT; i++)
     if (valid[i]) return true;
   return false;
 }
-
-#ifndef LOCAL_EXPRESSIONS
-#define LOCAL_EXPRESSIONS 1
-#endif
 
 static bool local_expression(InputProbe *probe, bool print) {
   enum { GETLINE_SEEN = 1, AMBIGUOUS_SEEN = 2 };
@@ -3027,7 +3041,7 @@ static bool local_expression(InputProbe *probe, bool print) {
     }
     if (flags == (GETLINE_SEEN | AMBIGUOUS_SEEN)) goto done;
   }
-  result = depth == 0 && LOCAL_EXPRESSIONS;
+  result = depth == 0;
 done:
   ts_free(scopes);
   return result;
@@ -3051,19 +3065,16 @@ static unsigned root_token(InputProbe *probe, const bool *valid) {
     if (word == WORD_KEYWORD || word == WORD_MEMBERSHIP) return ERROR_SENTINEL;
     probe_restore(probe, 0);
   }
-  const bool print = valid[PRINT_ROOT] || valid[LOCAL_PRINT_ROOT];
-  const bool local = (valid[LOCAL_ROOT] || valid[LOCAL_PRINT_ROOT]) &&
-    local_expression(probe, print) &&
-    !probe->failed;
+  const bool print = valid[PRINT_ROOT];
   if (
-    (!valid[ROOT] && !valid[LOCAL_ROOT] && !print) ||
-    (print && (first == '>' || first == '|')) ||
     !first ||
-    character_in(first, "\n;,)]}{:#")
+    character_in(first, "\n;,)]}{:#") ||
+    (print && character_in(first, ">|"))
   )
     return ERROR_SENTINEL;
-  if (local) return print ? LOCAL_PRINT_ROOT : LOCAL_ROOT;
-  return valid[PRINT_ROOT] ? PRINT_ROOT : ROOT;
+  if (local_expression(probe, print) && !probe->failed)
+    return print ? LOCAL_PRINT_ROOT : LOCAL_ROOT;
+  return print ? PRINT_ROOT : ROOT;
 }
 
 static bool scan_root(TSLexer *lexer, BoundaryState *state, const bool *valid) {
@@ -3085,7 +3096,7 @@ scan_boundary(TSLexer *lexer, BoundaryState *state, const bool *valid) {
   lexer->mark_end(lexer);
   if ((valid[NEXT_ARGUMENT] || valid[BEGIN_CHILD]) && lexer->lookahead == '\n')
     return false;
-  if (root_requested(valid)) return scan_root(lexer, state, valid);
+  if (valid[ROOT] || valid[PRINT_ROOT]) return scan_root(lexer, state, valid);
   if (valid[NEXT_ARGUMENT]) {
     state->pending[0] = UNCONSTRAINED;
     return boundary_emit(lexer, state, NEXT_ARGUMENT);
@@ -3094,7 +3105,7 @@ scan_boundary(TSLexer *lexer, BoundaryState *state, const bool *valid) {
     state->pending[0] = restored_descriptor(state->carry);
     state->pending[1] = 0;
     state->carry = 0;
-    state->phase = BOUNDARY_READY;
+    state->saving = false;
     return boundary_emit(lexer, state, RESUME);
   }
   if (valid[END_CHILD]) {
@@ -3107,11 +3118,11 @@ scan_boundary(TSLexer *lexer, BoundaryState *state, const bool *valid) {
       return boundary_emit(lexer, state, RESTORE_FIRST + digit);
     }
   if (valid[BEGIN_CHILD]) {
-    if (state->phase != BOUNDARY_SAVING) {
+    if (!state->saving) {
       if (!state->pending[0]) return false;
       state->next = state->pending[0];
       state->carry = saved_descriptor(state->pending[1]);
-      state->phase = BOUNDARY_SAVING;
+      state->saving = true;
     }
     if (state->carry) {
       const unsigned digit = state->carry % SAVED_DIGITS;
@@ -3131,8 +3142,7 @@ scan_boundary(TSLexer *lexer, BoundaryState *state, const bool *valid) {
       state->unary ? CLASS_UNARY : CLASS_NON_UNARY
     );
   const unsigned token = state->selected;
-  if (token < SELECT_ATOM || token > SELECT_TUPLE || !valid[token])
-    return false;
+  if (!token || !valid[token]) return false;
   state->selected = 0;
   return boundary_emit(lexer, state, token);
 }
@@ -3145,32 +3155,10 @@ static bool scan_literal(
 ) {
   if (
     !recovering &&
-    valid_symbols[COUNT_DIGITS] &&
-    state->mode == LEXICAL_MODE_ERE_BODY &&
+    valid_symbols[COUNT_OCTAL_ESCAPE] &&
     (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '\\')
-  ) {
-    if (lexer->lookahead == '\\') {
-      lexer->advance(lexer, false);
-      lexer->mark_end(lexer);
-      const int32_t first = lexer->lookahead;
-      if (!is_ascii_digit(first)) return emit(lexer, ERROR_SENTINEL);
-      lexer->advance(lexer, false);
-      if (!is_octal_digit(first)) {
-        lexer->mark_end(lexer);
-        return emit(lexer, ERE_UNDEFINED_ESCAPE);
-      }
-      return emit(
-        lexer,
-        is_ascii_digit(read_octal_escape(lexer, first)) ? OCTAL_ESCAPE
-                                                        : ERROR_SENTINEL
-      );
-    }
-    do {
-      lexer->advance(lexer, false);
-    } while (is_ascii_digit(lexer->lookahead));
-    lexer->mark_end(lexer);
-    return emit(lexer, COUNT_DIGITS);
-  }
+  )
+    return scan_count(lexer);
   lexer->mark_end(lexer);
   if (lexer->lookahead == '\\') return scan_backslash(state, lexer);
   if (lexer->lookahead == '\n')
@@ -3201,8 +3189,7 @@ static bool scan_outside(
   const bool *valid_symbols,
   bool recovering
 ) {
-  if (!recovering && valid_symbols[COMMENT_END])
-    return comment_part(lexer, valid_symbols);
+  if (!recovering && valid_symbols[COMMENT_END]) return comment_part(lexer);
   if (state->number && !recovering)
     return number_part(&state->number, lexer, valid_symbols);
   state->number = 0;
@@ -3273,7 +3260,7 @@ tree_sitter_posix_awk_external_scanner_serialize(void *payload, char *buffer) {
   };
   buffer[STATE_NUMBER_OFFSET] = (char)scanner->number;
   buffer[0] = (char)scanner->mode;
-  buffer[1] = (char)state->phase;
+  buffer[1] = (char)state->saving;
   buffer[2] = (char)state->selected;
   buffer[3] = (char)state->unary;
   buffer[4] = (char)state->print;
@@ -3305,8 +3292,7 @@ void tree_sitter_posix_awk_external_scanner_deserialize(
   *scanner = (ScannerState){0};
   if (
     length < STATE_HEADER_BYTES ||
-    (unsigned char)buffer[0] > LEXICAL_MODE_CONTINUED_NEWLINE ||
-    (unsigned char)buffer[1] > BOUNDARY_SAVING
+    (unsigned char)buffer[0] > LEXICAL_MODE_CONTINUED_NEWLINE
   )
     return;
   const unsigned count = (unsigned char)buffer[STATE_CACHE_COUNT_OFFSET];
@@ -3325,8 +3311,8 @@ void tree_sitter_posix_awk_external_scanner_deserialize(
     .pending = {values[1], values[2]},
     .next = values[3],
     .carry = values[4],
-    .phase = (enum BoundaryPhase)buffer[1],
     .selected = (unsigned char)buffer[2],
+    .saving = buffer[1] != 0,
     .unary = buffer[3] != 0,
     .print = buffer[4] != 0,
     .decision_hash = read_uint(buffer + STATE_DECISION_HASH_OFFSET, 8),

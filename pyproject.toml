@@ -39,9 +39,6 @@ tree_sitter_posix_awk = "bindings/python"
 tree_sitter_posix_awk = ["*.pyi", "py.typed"]
 "tree_sitter_posix_awk.queries" = ["*.scm"]
 
-[tool.setuptools.data-files]
-"share/doc/konomanoasa-tree-sitter-posix-awk" = ["PARSING_POLICY.md"]
-
 [tool.poe]
 executor.type = "simple"
 
@@ -69,7 +66,6 @@ split-on-trailing-comma = false
 [tool.uv]
 cache-keys = [
     { file = "LICENSE" },
-    { file = "PARSING_POLICY.md" },
     { file = "README.md" },
     { file = "bindings/python/*" },
     { file = "pyproject.toml" },

@@ -1059,7 +1059,7 @@ for (const { name, before, after, valid } of [
   },
   {
     name: "unary field assignment operator",
-    before: "BEGIN { print $!array[index] +",
+    before: "BEGIN { print $!array[entry] +",
     after: "= value }\n",
     valid: false,
   },

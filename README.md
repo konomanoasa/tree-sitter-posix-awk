@@ -16,10 +16,6 @@ POSIX.1-2024 awk.
 npm install @konomanoasa/tree-sitter-posix-awk
 ```
 
-## Parsing Policy
-
-[Parsing Policy](PARSING_POLICY.md)
-
 ## Development
 
 ```sh

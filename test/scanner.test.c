@@ -167,7 +167,7 @@ assert_state_equal(const ScannerState *actual, const ScannerState *expected) {
   assert(left->pending[1] == right->pending[1]);
   assert(left->next == right->next);
   assert(left->carry == right->carry);
-  assert(left->phase == right->phase);
+  assert(left->saving == right->saving);
   assert(left->selected == right->selected);
   assert(left->unary == right->unary);
   assert(left->print == right->print);
@@ -413,67 +413,82 @@ static int test_backslash_tokens_by_mode(void) {
     {"stray backslash before a letter",
       "\\x",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash before a blank and LF",
       "\\ \n",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash before a tab and LF",
       "\\\t\n",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash before CR LF",
       "\\\r\n",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash before a continuation",
       "\\\\\n",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash at EOF outside literals",
       "\\",
       LEXICAL_MODE_OUTSIDE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_OUTSIDE},
     {"stray backslash before LF in a string",
       "\\\n",
       LEXICAL_MODE_STRING,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_STRING},
     {"stray backslash at EOF in a string",
       "\\",
       LEXICAL_MODE_STRING,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_STRING},
+    {"stray backslash before CR LF in a string",
+      "\\\r\n",
+      LEXICAL_MODE_STRING,
+      ERROR_SENTINEL,
+      LEXICAL_MODE_STRING},
+    {"stray backslash before a rejected control in a string",
+      "\\\001",
+      LEXICAL_MODE_STRING,
+      ERROR_SENTINEL,
+      LEXICAL_MODE_STRING},
+    {"stray backslash before CR and a rejected control in an ERE",
+      "\\\r\177",
+      LEXICAL_MODE_ERE_BODY,
+      ERROR_SENTINEL,
+      LEXICAL_MODE_ERE_BODY},
     {"stray backslash before LF in an ERE",
       "\\\n",
       LEXICAL_MODE_ERE_BODY,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_ERE_BODY},
     {"stray backslash at EOF in an ERE",
       "\\",
       LEXICAL_MODE_ERE_BODY,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_ERE_BODY},
     {"stray backslash before LF in a collating symbol",
       "\\\n",
       LEXICAL_MODE_ERE_COLLATING,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_ERE_COLLATING},
     {"stray backslash at EOF in an equivalence class",
       "\\",
       LEXICAL_MODE_ERE_EQUIVALENCE,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_ERE_EQUIVALENCE},
     {"stray backslash before LF in a character class",
       "\\\n",
       LEXICAL_MODE_ERE_CLASS,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       LEXICAL_MODE_ERE_CLASS},
   };
   const bool no_symbols[TOKEN_COUNT] = {false};
@@ -764,6 +779,36 @@ static int test_literal_classification(void) {
       OCTAL_ESCAPE,
       1,
       true},
+    {"string escape retains an accepted control",
+      "\\\a",
+      LEXICAL_MODE_STRING,
+      STRING_ESCAPE,
+      2,
+      true},
+    {"ERE escape retains a control that strings reject",
+      "\\\001",
+      LEXICAL_MODE_ERE_BODY,
+      ERE_UNDEFINED_ESCAPE,
+      2,
+      true},
+    {"string escape includes a leading CR",
+      "\\\r\"",
+      LEXICAL_MODE_STRING,
+      STRING_ESCAPE,
+      3,
+      true},
+    {"ERE escape is classified by the character after a leading CR",
+      "\\\r/",
+      LEXICAL_MODE_ERE_BODY,
+      ERE_ESCAPED_DELIMITER,
+      3,
+      true},
+    {"ERE octal prefix includes a leading CR",
+      "\\\r17",
+      LEXICAL_MODE_ERE_BODY,
+      OCTAL_ESCAPE,
+      2,
+      true},
   };
   int failed = 0;
   for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
@@ -959,37 +1004,12 @@ recognition_outlines(const RecognizerInput *input, size_t *length) {
 static enum Token
 recognize_getline(const char *source, size_t *advances, bool compare_shared) {
   MockLexer mock = make_mock_lexer(source);
-  InputProbe probe = {
-    .lexer =
-      {.lookahead = mock.lexer.lookahead,
-        .advance = probe_advance,
-        .mark_end = probe_mark_end,
-        .eof = probe_eof},
-    .source = &mock.lexer
-  };
+  InputProbe probe = probe_open(&mock.lexer);
   RecognizerInput input = {0};
-  bool operand = true;
-  int questions = 0;
-  for (;;) {
-    int token = probe_token(&probe, operand);
-    if (
-      !token ||
-      character_in(token, "\n;,) ]}{#") ||
-      (token == ':' && !questions)
-    )
-      break;
-    if (token == '?') questions++;
-    if (token == ':' && questions) questions--;
-    recognizer_add_token(&input, token);
-    if (token != PROBE_UPDATE)
-      operand = token != PROBE_NAME &&
-        token != PROBE_VALUE &&
-        token != PROBE_TUPLE &&
-        token != PROBE_GETLINE;
-  }
+  const bool complete = collect_expression(&probe, &input, 0, false);
   enum Token result = GETLINE_WORD;
-  const bool recognized = input.length && recognizer_parse(&input);
-  if (compare_shared && input.length) {
+  const bool recognized = complete && recognizer_parse(&input);
+  if (compare_shared && complete) {
     size_t length = 0;
     uint64_t *expected =
       recognized ? recognition_outlines(&input, &length) : NULL;
@@ -1018,6 +1038,49 @@ recognize_getline(const char *source, size_t *advances, bool compare_shared) {
   ts_free(probe.characters);
   recognizer_destroy(&input);
   return result;
+}
+
+static int test_expression_operands(void) {
+  static const struct {
+    const char *name;
+    const char *source;
+    bool complete;
+    size_t offset;
+  } cases[] = {
+    {"an empty expression has no operand", ";", false, 1},
+    {"a getline needs no operand", "getline", true, 7},
+    {"a postfix update needs no operand", "x ++", true, 4},
+    {"a prefix update needs an operand", "++", false, 2},
+    {"signs and fields nest before an operand", "x = - + $ ! ++ y", true, 16},
+    {"a getline source needs an operand", "getline <", false, 9},
+    {"a concatenated getline source needs an operand",
+      "x getline < $",
+      false,
+      13},
+    {"a missing operand ends the lookahead", "getline < < x y", false, 11},
+    {"a missing consequence ends the lookahead", "x ? : y", false, 5},
+    {"a missing right operand ends the lookahead", "x + * y", false, 5},
+  };
+  int failed = 0;
+  for (size_t i = 0; i < ARRAY_LENGTH(cases); i++) {
+    MockLexer mock = make_mock_lexer(cases[i].source);
+    InputProbe probe = probe_open(&mock.lexer);
+    RecognizerInput input = {0};
+    const bool complete = collect_expression(&probe, &input, 0, false);
+    if (complete != cases[i].complete || mock.offset != cases[i].offset) {
+      fprintf(
+        stderr,
+        "%s: complete=%u offset=%zu\n",
+        cases[i].name,
+        complete,
+        mock.offset
+      );
+      failed = 1;
+    }
+    ts_free(probe.characters);
+    recognizer_destroy(&input);
+  }
+  return failed;
 }
 
 static void test_getline_resume_budget(void) {
@@ -1325,13 +1388,9 @@ static int test_update_operator_lookahead(void) {
   return failed;
 }
 
-#ifndef GETLINE_SOURCE_LOOKAHEAD_DEPTH
-#define GETLINE_SOURCE_LOOKAHEAD_DEPTH 64
-#endif
-
 static int test_deep_getline_source_lookahead(void) {
   const char fragment[] = "getline $getline < ";
-  const size_t depth = GETLINE_SOURCE_LOOKAHEAD_DEPTH;
+  const size_t depth = 64;
   const size_t length = depth * (sizeof(fragment) - 1);
   const struct {
     const char *source;
@@ -1527,6 +1586,48 @@ static int test_ere_brace_classification(void) {
   return failed;
 }
 
+static int test_ere_count_parts(void) {
+  static const struct {
+    const char *name, *source;
+    enum Token token;
+    size_t end;
+  } cases[] = {
+    {"a count takes the longest digit run", "0129\\8}", COUNT_DIGITS, 4},
+    {"a decimal digit escape ends the escape", "\\81}", COUNT_DIGIT_ESCAPE, 2},
+    {"an octal escape for a digit leaves its digits",
+      "\\0611}",
+      COUNT_OCTAL_ESCAPE,
+      1},
+    {"a CR belongs to the escape of a digit", "\\\r9}", COUNT_DIGIT_ESCAPE, 3},
+    {"a CR belongs to the octal prefix", "\\\r061}", COUNT_OCTAL_ESCAPE, 2},
+    {"an octal escape for a letter is not a digit",
+      "\\101}",
+      ERROR_SENTINEL,
+      1},
+    {"an undefined escape is not a digit", "\\q}", ERROR_SENTINEL, 1},
+    {"EOF does not complete an escaped digit", "\\", ERROR_SENTINEL, 1},
+  };
+  const bool valid[TOKEN_COUNT] = {
+    [COUNT_DIGITS] = true,
+    [COUNT_OCTAL_ESCAPE] = true,
+    [COUNT_DIGIT_ESCAPE] = true,
+  };
+  int failed = 0;
+  for (size_t i = 0; i < ARRAY_LENGTH(cases); i++)
+    failed |= expect_scan_result_at(
+      cases[i].name,
+      cases[i].source,
+      valid,
+      LEXICAL_MODE_ERE_BODY,
+      true,
+      cases[i].token,
+      0,
+      cases[i].end,
+      LEXICAL_MODE_ERE_BODY
+    );
+  return failed;
+}
+
 static int test_ere_range_lookahead(void) {
   static const struct {
     const char *name, *source;
@@ -1543,6 +1644,12 @@ static int test_ere_range_lookahead(void) {
     {"octal brackets expose shared endpoints",
       "/\\133a-m-o\\135/",
       ERROR_SENTINEL},
+    {"an equivalence class starts a range with a shared endpoint",
+      "/[[=a=]\\055m-o]/",
+      ERROR_SENTINEL},
+    {"a character class leaves the following hyphen literal",
+      "/[[:alpha:]\\055m-o]/",
+      ERE_OPENING_SLASH},
     {"raw slash stops the range lookahead", "/ok/ [a-m-o]", ERE_OPENING_SLASH},
     {"raw newline stops the range lookahead",
       "/ok\n[a-m-o]/",
@@ -2040,7 +2147,7 @@ static int test_error_mode_real_tokens(void) {
     {"error mode emits a stray backslash",
       "\\name",
       true,
-      STRAY_BACKSLASH,
+      ERROR_SENTINEL,
       1,
       LEXICAL_MODE_OUTSIDE},
     {"error mode emits no token for unknown punctuation",
@@ -2335,7 +2442,7 @@ static void test_expression_boundary_serialization(void) {
       .pending = {UINT64_C(0x223456789), UINT64_C(0x323456789)},
       .next = UINT64_C(0x423456789),
       .carry = UINT64_C(0x523456789),
-      .phase = BOUNDARY_SAVING,
+      .saving = true,
       .selected = SELECT_TARGET_GET,
       .unary = true,
       .print = true,
@@ -2405,10 +2512,11 @@ static void test_expression_decisions_survive_child_boundaries(void) {
       states[0].boundary.decision_hash != states[1].boundary.decision_hash
     );
   }
-  const bool roots[][TOKEN_COUNT] = {
-    {[ROOT] = true},
-    {[ROOT] = true, [LOCAL_ROOT] = true},
-  };
+  const bool root[TOKEN_COUNT] = {[ROOT] = true, [LOCAL_ROOT] = true};
+  const struct {
+    const char *source;
+    enum Token expected;
+  } roots[] = {{"getline < x", ROOT}, {"x", LOCAL_ROOT}};
   for (size_t i = 0; i < ARRAY_LENGTH(states); i++) {
     const uint64_t decisions = states[i].boundary.decision_hash;
     const bool disabled[TOKEN_COUNT] = {false};
@@ -2419,12 +2527,11 @@ static void test_expression_decisions_survive_child_boundaries(void) {
       disabled
     ));
     assert(states[i].boundary.decision_hash == decisions);
-    mock = make_mock_lexer("x");
-    assert(tree_sitter_posix_awk_external_scanner_scan(
-      &states[i],
-      &mock.lexer,
-      roots[i]
-    ));
+    mock = make_mock_lexer(roots[i].source);
+    assert(
+      tree_sitter_posix_awk_external_scanner_scan(&states[i], &mock.lexer, root)
+    );
+    assert(mock.lexer.result_symbol == roots[i].expected);
     assert(!states[i].boundary.decision_hash);
   }
 }
@@ -2625,10 +2732,7 @@ static void test_expression_boundary_restoration(void) {
   assert(
     tree_sitter_posix_awk_external_scanner_scan(&state, &mock.lexer, resume)
   );
-  assert(
-    state.boundary.pending[0] == sibling &&
-    state.boundary.phase == BOUNDARY_READY
-  );
+  assert(state.boundary.pending[0] == sibling && !state.boundary.saving);
 }
 
 #ifdef TREE_SITTER_REUSE_ALLOCATOR
@@ -2897,6 +3001,7 @@ int main(void) {
   failed |= test_ere_range_lookahead();
   failed |= test_getline_pipe_lookahead();
   failed |= test_word_boundary_lookahead();
+  failed |= test_expression_operands();
   failed |= test_getline_operand_lookahead();
   failed |= test_update_operator_lookahead();
   failed |= test_deep_getline_source_lookahead();
@@ -2904,6 +3009,7 @@ int main(void) {
   failed |= test_linear_word_boundary_lookahead();
   test_long_function_name();
   failed |= test_ere_brace_classification();
+  failed |= test_ere_count_parts();
   failed |= test_ere_state_transitions();
   failed |= test_collating_payload_classification();
   failed |= test_compound_terminators_do_not_become_content();

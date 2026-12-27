@@ -15,7 +15,6 @@
     "CMakeLists.txt",
     "Cargo.toml",
     "Makefile",
-    "PARSING_POLICY.md",
     "Package.swift",
     "binding.gyp",
     "bindings/c/*.pc.in",

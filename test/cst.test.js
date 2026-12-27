@@ -260,6 +260,40 @@ test("posix_awk: anonymous-token field contract", () => {
   ]);
 });
 
+test("posix_awk: field lookups return only direct children", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const fields = new Set(
+    nodeTypes.flatMap((node) => Object.keys(node.fields ?? {})),
+  );
+  for (const source of [
+    fieldContractSource,
+    "/[--ac-]/",
+    "/[]-a][---]/",
+    "/[^]-a][^--@]/",
+    "/[a-c[.a.]-z]{1,2}(b)*?/",
+    "/[[=a=]-z]/",
+    String.raw`/a{1\062}\/[\101]/`,
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    const nodes = [root];
+    for (const node of nodes) {
+      nodes.push(...node.children);
+      for (const field of fields) {
+        const direct = node.children.find(
+          (_, index) => node.fieldNameForChild(index) === field,
+        );
+        assert.equal(
+          node.childForFieldName(field)?.id,
+          direct?.id,
+          `${source}: ${node.type}.${field}`,
+        );
+      }
+    }
+  }
+});
+
 test("posix_awk: actions, EREs and strings require one opening and closing token", () => {
   for (const [type, opening, closing] of [
     ["action", "{", "}"],

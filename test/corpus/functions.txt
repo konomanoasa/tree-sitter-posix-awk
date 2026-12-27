@@ -704,11 +704,11 @@ A non-newline backslash before a builtin call opening is rejected
 ---
 
 ==================
-Every POSIX built-in function name remains reserved
+Every POSIX built-in function name begins a call
 ==================
 
 BEGIN {
-  f(atan2, close, cos, exp, fflush, gsub, index, int, length, log, match, rand, sin, split, sprintf, sqrt, srand, sub, substr, system, tolower, toupper)
+  f(atan2(), close(), cos(), exp(), fflush(), gsub(), index(), int(), length(), log(), match(), rand(), sin(), split(), sprintf(), sqrt(), srand(), sub(), substr(), system(), tolower(), toupper())
 }
 
 ---

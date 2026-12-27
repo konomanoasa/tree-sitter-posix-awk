@@ -129,6 +129,11 @@ for (const { name, before, after } of [
     before: "[[=a=]a-z]",
     after: "[[=a=]z-a]",
   },
+  {
+    name: "a range from an equivalence class",
+    before: "[[=a=]z]",
+    after: "[[=a=]-z]",
+  },
 ]) {
   test(`posix_awk: range edits preserve source structure for ${name}`, () => {
     const prefix = "BEGIN { x = /";
@@ -985,9 +990,9 @@ determinismTest(
   },
 );
 
-const printArguments = lines("BEGIN { print (key, index) }");
+const printArguments = lines("BEGIN { print (key, entry) }");
 
-const printMembership = lines("BEGIN { print (key, index) in table }");
+const printMembership = lines("BEGIN { print (key, entry) in table }");
 
 determinismTest(
   "print arguments to tuple membership",
@@ -1853,6 +1858,48 @@ for (const { initial, final, byte, insert } of [
   );
 }
 
+test("posix_awk: length is the only built-in function without required parentheses", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (const name of [
+    "atan2",
+    "close",
+    "cos",
+    "exp",
+    "fflush",
+    "gsub",
+    "index",
+    "int",
+    "length",
+    "log",
+    "match",
+    "rand",
+    "sin",
+    "split",
+    "sprintf",
+    "sqrt",
+    "srand",
+    "sub",
+    "substr",
+    "system",
+    "tolower",
+    "toupper",
+  ]) {
+    for (const source of [
+      `{ x = ${name} }`,
+      `{ print ${name}, 1 }`,
+      `{ x = ${name} < getline }`,
+    ])
+      assert.equal(
+        parser.parse(source).rootNode.hasError,
+        name !== "length",
+        source,
+      );
+    for (const source of [`{ x = ${name}() }`, `{ x = ${name} () < getline }`])
+      assert.equal(parser.parse(source).rootNode.hasError, false, source);
+  }
+});
+
 test("numeric leaves partition the first literal at dialect-specific boundaries", () => {
   const parser = new Parser();
   parser.setLanguage(AWK);
@@ -1874,6 +1921,132 @@ test("numeric leaves partition the first literal at dialect-specific boundaries"
       source,
     );
     assert.equal(number.text, parts.join(""), source);
+  }
+});
+
+test("posix_awk: ERE interval counts reject every escape that does not spell a digit", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (const count of [
+    String.raw`1\q`,
+    String.raw`1\ `,
+    String.raw`1\101`,
+    String.raw`1\0`,
+    String.raw`1\,2`,
+    String.raw`1\q,2`,
+    String.raw`1,2\q`,
+    String.raw`1,\q`,
+    String.raw`\061\q`,
+    String.raw`\8\101`,
+    "1\\\rq",
+  ]) {
+    const source = `/a{${count}}/`;
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+  }
+});
+
+test("posix_awk: an equivalence class starts a range but does not end one", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (const [source, ranges] of Object.entries({
+    "/[[=a=]-z]/": ["[=a=]-z"],
+    "/[^x[=a=]-[.c.]y]/": ["[=a=]-[.c.]"],
+    "/[a-b[=c=]-d]/": ["a-b", "[=c=]-d"],
+    "/[[=+=]--]/": ["[=+=]--"],
+    "/[[=a=]-]/": [],
+  })) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, source);
+    assert.deepEqual(
+      root.descendantsOfType("range_expression").map((node) => node.text),
+      ranges,
+      source,
+    );
+  }
+  const [start] = parser
+    .parse("/[[=a=]-z]/")
+    .rootNode.descendantsOfType("start_range");
+  assert.equal(
+    start.toString(),
+    "(start_range start: (end_range (equivalence_class element: (collating_element_single))))",
+  );
+  for (const source of [
+    "/[a-[=c=]]/",
+    "/[[=a=]-[=c=]]/",
+    "/[[=a=]-[:alpha:]]/",
+    "/[[=a=]-c-e]/",
+    String.raw`/[[=a=]\055c-e]/`,
+  ])
+    assert.equal(parser.parse(source).rootNode.hasError, true, source);
+});
+
+test("posix_awk: a control character after a backslash follows GNU Awk", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (let code = 1; code < 128; code++) {
+    const character = String.fromCharCode(code);
+    const rejected = code < 7 || (code > 13 && code < 32) || code === 127;
+    for (const [open, close, checked] of [
+      ['"', '"', true],
+      ["/", "/", false],
+      ["/[", "]/", false],
+    ]) {
+      for (const carriageReturn of ["", "\r"]) {
+        const source = `${open}a\\${carriageReturn}${character}b${close}`;
+        assert.equal(
+          parser.parse(source).rootNode.hasError,
+          character === "\n" ||
+            (rejected && (checked || carriageReturn !== "")),
+          JSON.stringify(source),
+        );
+      }
+    }
+  }
+});
+
+test("posix_awk: a carriage return after a backslash belongs to the escape", () => {
+  const parser = new Parser();
+  parser.setLanguage(AWK);
+  for (const { source, kind, leaves } of [
+    { source: '"a\\\r"b"', kind: "escape_sequence", leaves: ['\\\r"'] },
+    { source: '"a\\\r\\"', kind: "escape_sequence", leaves: ["\\\r\\"] },
+    {
+      source: '"a\\\r1012"',
+      kind: "escape_sequence",
+      leaves: ["\\\r", "101"],
+    },
+    { source: "/a\\\r/b/", kind: "escaped_delimiter", leaves: ["\\\r/"] },
+    { source: "/a\\\r+/", kind: "quoted_character", leaves: ["\\\r+"] },
+    { source: "/[a\\\r]b]/", kind: "escape_sequence", leaves: ["\\\r]"] },
+    {
+      source: "/a{\\\r062}/",
+      kind: "escape_sequence",
+      leaves: ["\\\r", "062"],
+    },
+    { source: "/a{1\\\r9}/", kind: "escape_sequence", leaves: ["\\\r9"] },
+  ]) {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.hasError, false, JSON.stringify(source));
+    const [node, ...others] = root.descendantsOfType(kind);
+    assert.deepEqual(others, [], JSON.stringify(source));
+    assert.deepEqual(
+      node.childCount ? node.children.map((child) => child.text) : [node.text],
+      leaves,
+      JSON.stringify(source),
+    );
+  }
+  for (const source of [
+    '"a\\\r"',
+    "/a\\\r/",
+    "/[a\\\r055m\\\r055o]/",
+    '"a\\\r\n"',
+    "/a\\\r\n/",
+  ]) {
+    assert.equal(
+      parser.parse(source).rootNode.hasError,
+      true,
+      JSON.stringify(source),
+    );
   }
 });
 

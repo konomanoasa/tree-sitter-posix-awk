@@ -1092,7 +1092,7 @@ Tuple membership fields exclude their surrounding parentheses
 An unterminated subscript at EOF is rejected
 :error
 ==================
-BEGIN { print array[index
+BEGIN { print array[entry
 ---
 
 ==================

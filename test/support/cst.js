@@ -1,28 +1,62 @@
 import assert from "node:assert/strict";
 
-const continuationMarker = JSON.stringify("\\");
-
-function sourceEndPoint(source) {
+export function sourceEndPoint(source) {
   const bytes = Buffer.from(source);
   let row = 0;
   for (const byte of bytes) if (byte === 0x0a) row++;
   return `${row}:${bytes.length - bytes.lastIndexOf(0x0a) - 1}`;
 }
 
-function contains(tree, expected) {
+function readRoot(cst, expectedEnd) {
+  const root =
+    /^[0-9]+:[0-9]+ +- +([0-9]+:[0-9]+) +(•?)([^ \n]+)(?: |\n|$)/.exec(cst);
+  assert.ok(root, "parser produced no CST root");
+  assert.equal(root[1], expectedEnd, "root must reach the edited source end");
+  return { kind: root[3], hasError: root[2] === "•" };
+}
+
+export function parseCst(stdout, source, status) {
+  assert.ok(
+    status === 0 || status === 1,
+    `parser exited with status ${status}\n${stdout}`,
+  );
+  const tree = stdout
+    .split("\n")
+    .filter((line) => /^[0-9]+:[0-9]+ +- +/.test(line))
+    .join("\n");
+  const root = readRoot(tree, sourceEndPoint(source));
+  if (status === 0) assert.equal(root.kind, "program", tree);
+  return tree;
+}
+
+const recoveryMarker = /^[0-9: \t-]+•/m;
+
+export function hasRecovery(cst) {
+  return recoveryMarker.test(cst);
+}
+
+export function clean(tree) {
+  assert.doesNotMatch(tree, recoveryMarker, tree);
+}
+
+export function dirty(tree) {
+  assert.match(tree, recoveryMarker, tree);
+}
+
+export function contains(tree, expected) {
   assert.ok(
     tree.includes(expected),
     `Expected CST to contain: ${expected}\n${tree}`,
   );
 }
 
-const recoveryMarker = /^[0-9: \t-]+•/m;
-
-function clean(tree) {
-  assert.doesNotMatch(tree, recoveryMarker, tree);
+export function matchingLineCount(tree, pattern) {
+  return tree.split("\n").filter((line) => pattern.test(line)).length;
 }
 
-function continuationRanges(tree) {
+export const continuationMarker = JSON.stringify("\\");
+
+export function continuationRanges(tree) {
   const ranges = [];
   for (const line of tree.split("\n")) {
     const match = /^([0-9]+):([0-9]+) +- +([0-9]+):([0-9]+) +(.+)$/.exec(line);
@@ -32,7 +66,7 @@ function continuationRanges(tree) {
   return ranges;
 }
 
-function assertContinuationRanges(tree, source) {
+export function assertContinuationRanges(tree, source) {
   const bytes = Buffer.from(source);
   const lineStarts = [0];
   for (let byte = 0; byte < bytes.length; byte++) {
@@ -64,48 +98,3 @@ function assertContinuationRanges(tree, source) {
     );
   }
 }
-
-function dirty(tree) {
-  assert.match(tree, recoveryMarker, tree);
-}
-
-function matchingLineCount(tree, pattern) {
-  return tree.split("\n").filter((line) => pattern.test(line)).length;
-}
-
-function hasRecovery(cst) {
-  return recoveryMarker.test(cst);
-}
-
-function parseCst(stdout, source, status) {
-  assert.ok(
-    status === 0 || status === 1,
-    `parser exited with status ${status}\n${stdout}`,
-  );
-  const tree = stdout
-    .split("\n")
-    .filter((line) => /^[0-9]+:[0-9]+ +- +/.test(line))
-    .join("\n");
-  const root = /^[0-9]+:[0-9]+ +- +([0-9]+:[0-9]+) +•?([^ \n]+)/.exec(tree);
-  assert.ok(root, "parser produced no CST root");
-  assert.equal(
-    root[1],
-    sourceEndPoint(source),
-    "root must reach the edited source end",
-  );
-  if (status === 0) assert.equal(root[2], "program", tree);
-  return tree;
-}
-
-export {
-  assertContinuationRanges,
-  clean,
-  contains,
-  continuationMarker,
-  continuationRanges,
-  dirty,
-  hasRecovery,
-  matchingLineCount,
-  parseCst,
-  sourceEndPoint,
-};

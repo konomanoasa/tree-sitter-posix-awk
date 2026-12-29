@@ -13,11 +13,10 @@ import {
   assertStatus,
   determinismTest,
   editHistoryTest,
+  getlineComparisons,
   lines,
   parse,
 } from "./support/parser.js";
-
-import { getlineSelectionWorkloads } from "./support/workloads.js";
 
 const fuzzSeed = 1n;
 const historiesPerInput = 2;
@@ -329,7 +328,7 @@ test("posix_awk: fixed-seed generated histories converge", (context) => {
 const nestedGetlineRepairCount = 16;
 const precedingGetlineCount = 510;
 
-for (const { name, source } of getlineSelectionWorkloads) {
+for (const { name, source } of getlineComparisons) {
   const byte = source.lastIndexOf("x");
   determinismTest(
     `${name} preserves selection after editing its final operand`,

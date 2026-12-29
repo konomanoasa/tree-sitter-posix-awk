@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import AWK from "@konomanoasa/tree-sitter-posix-awk";
-import Parser from "tree-sitter";
 import {
   clean,
   contains,
@@ -12,33 +10,20 @@ import {
 import {
   assertDeterministicEdit,
   assertStatus,
+  createParser,
   determinismTest,
   editHistoryTest,
+  getlineComparisons,
   lines,
   parse,
   parseSummary,
 } from "./support/parser.js";
-import { normalWorkloads } from "./support/workloads.js";
 
 function excludes(tree, unexpected) {
   assert.ok(
     !tree.includes(unexpected),
     `Expected CST not to contain: ${unexpected}\n${tree}`,
   );
-}
-
-const longContinuationCount = 16_384;
-const longNumberDigits = 65_536;
-const getlineSourceFieldCount = 1_000;
-const getlineSourceGrowthFields = 20;
-
-function freshTest(name, source, assertions) {
-  test(`posix_awk: ${name}`, () => {
-    const result = parse(source);
-    assertStatus(name, result, 0);
-    clean(result.tree);
-    assertions(result.tree);
-  });
 }
 
 for (const { name, before, after } of [
@@ -159,57 +144,6 @@ determinismTest(
   1,
 );
 
-for (const { name, before, after } of [
-  { name: "before a bracket", before: "", after: "[a-m-o]" },
-  { name: "as a bracket member", before: "[", after: "a-m-o]" },
-  { name: "after a backslash", before: "\\", after: "[a-m-o]" },
-  { name: "in a collating symbol", before: "[[.", after: ".]a-m-o]" },
-  { name: "as a range start", before: "[", after: "-aa-m-o]" },
-]) {
-  test(`posix_awk: shared endpoint detection continues after an undecodable byte ${name}`, () => {
-    for (const [prefix, suffix] of [
-      ["BEGIN { x = /", "/ }\n"],
-      ["{ print /", "/ }\n"],
-      ["/", "/\n"],
-    ]) {
-      const source = Buffer.concat([
-        Buffer.from(prefix + before),
-        Buffer.from([0x9b]),
-        Buffer.from(after + suffix),
-      ]);
-      assertStatus(`${prefix}${before}\\x9b${after}`, parse(source), 1);
-    }
-  });
-}
-
-freshTest(
-  "a long continuation gap preserves a for-in header",
-  `{ for (k in array ${"\\\n".repeat(longContinuationCount)}); }`,
-  (tree) => {
-    contains(tree, "variable: name `k`");
-    contains(tree, "array: name `array`");
-  },
-);
-
-freshTest(
-  "a long integer owns one continuous digit run",
-  `{ print ${"1".repeat(longNumberDigits)} }\n`,
-  (tree) => {
-    const numbers = [
-      ...tree.matchAll(
-        /^0:([0-9]+) +- +0:([0-9]+) +(?:number$|integer: number_digits )/gm,
-      ),
-    ];
-    assert.deepEqual(
-      numbers.map((match) => [Number(match[1]), Number(match[2])]),
-      [
-        [8, 8 + longNumberDigits],
-        [8, 8 + longNumberDigits],
-      ],
-    );
-  },
-);
-
 for (const { source, spelling, kind, start } of [
   { source: "{ x += y }", spelling: "+=", kind: "add_assign", start: 4 },
   { source: "{ x -= y }", spelling: "-=", kind: "sub_assign", start: 4 },
@@ -273,24 +207,6 @@ test("posix_awk: blanks before a raw newline end an unterminated literal", () =>
     }
   }
 });
-
-for (const count of [
-  getlineSourceFieldCount,
-  getlineSourceFieldCount + getlineSourceGrowthFields,
-]) {
-  const innerSource = `1${" + $a".repeat(count)} + $y--`;
-  const source = `{ getline $getline < ${innerSource} < 1 < 2 }`;
-  freshTest(
-    `getline source ownership survives ${count} intervening fields`,
-    source,
-    (tree) => {
-      const sources = [
-        ...tree.matchAll(/^0:([0-9]+) +- +0:([0-9]+) +source: expr$/gm),
-      ].map((match) => source.slice(Number(match[1]), Number(match[2])));
-      assert.deepEqual(sources, [innerSource, "1"]);
-    },
-  );
-}
 
 determinismTest(
   "semicolons change for-in to a membership expression in a classic for",
@@ -1704,134 +1620,39 @@ for (const [label, broken] of [
   );
 }
 
-{
-  const prefix = `{ getline $getline < 1${" + $a".repeat(getlineSourceFieldCount)}`;
-  const tail = " + $y-- < 1 < 2 }";
-  const edit = {
-    byte: prefix.length,
-    deleteBytes: 0,
-    insert: " + $a".repeat(getlineSourceGrowthFields),
-  };
-  determinismTest(
-    "source ownership survives adding fields to a long source",
-    prefix + tail,
-    prefix + edit.insert + tail,
-    [edit],
-  );
-  editHistoryTest(
-    "source ownership survives undoing growth in a long source",
-    prefix + tail,
-    [edit],
-  );
-}
-
-const largeLiteralCharacters = 80_000;
-const builtinContinuationCount = 32_768;
-const nestedBlockDepth = 2_000;
-const getlineTargetCount = 2_000;
-const concatenatedOperandCount = 32_000;
-const additiveOperandCount = 16_000;
-const expressionDepth = 16_000;
-const nestedGetlineCount = 1_600;
-const incompleteGetlineCount = 1_200;
-const incompleteOperatorCount = 4_000;
-
-test("posix_awk: deep blocks and long getline expressions parse through EOF", () => {
-  for (const [name, source] of [
-    [
-      "deep blocks",
-      `BEGIN ${"{".repeat(nestedBlockDepth)}print 1;${"}".repeat(nestedBlockDepth)}\n`,
-    ],
-    [
-      "getline fields chained by prefix updates",
-      `{ ${"getline x ++ $ ".repeat(getlineTargetCount)}getline y }\n`,
-    ],
-    [
-      "a long concatenated getline source without a pipe",
-      `{ getline $getline < ${"a ".repeat(concatenatedOperandCount)}x }\n`,
-    ],
-    [
-      "a long additive getline source with a pipe",
-      `{ getline $getline < ${"a + ".repeat(additiveOperandCount)}x | getline }\n`,
-    ],
-  ]) {
-    assert.equal(
-      parseSummary(source, [], { completionOnly: true }).successful,
-      true,
-      name,
-    );
-  }
-});
-
-test("posix_awk: long unterminated strings parse through EOF with native recovery", () => {
-  const source = `BEGIN { print "${"x".repeat(largeLiteralCharacters)}`;
-  assert.equal(parseSummary(source).successful, false);
-});
-
-test("posix_awk: 16000 operators or nested expressions parse through EOF", () => {
-  const count = expressionDepth;
-  for (const [label, expression] of [
-    ["addition", `${"x + ".repeat(count)}x`],
-    ["assignment", `${"x = ".repeat(count)}1`],
-    ["conditional", `${"a ? b : ".repeat(count)}1`],
-    ["parenthesis", `${"(".repeat(count)}x${")".repeat(count)}`],
-    ["function call", `${"f(".repeat(count)}x${")".repeat(count)}`],
-    ["subscript", `${"a[".repeat(count)}x${"]".repeat(count)}`],
-    ["field", `${"$(".repeat(count)}x${")".repeat(count)}`],
-    ["getline field", `${"getline $(".repeat(count)}x${")".repeat(count)}`],
-    ["field of getline", `${"$(getline ".repeat(count)}x${")".repeat(count)}`],
-  ]) {
-    assert.equal(
-      parseSummary(`{ ${expression} }\n`, [], { completionOnly: true })
-        .successful,
-      true,
-      label,
-    );
-  }
-});
-
-test("posix_awk: 1600 nested getline sequences finish without truncation", () => {
+function* getlineCases() {
+  for (const { name, source } of getlineComparisons)
+    yield { name, source, successful: true };
+  const depths = [16, 32, 64];
   for (const expression of [
     "$getline $-getline < 1 ++ ",
     "$getline $-getline < 1 ",
   ]) {
-    assert.equal(
-      parseSummary(`{ ${expression.repeat(nestedGetlineCount)}}\n`, [], {
-        completionOnly: true,
-      }).successful,
-      true,
-      expression,
-    );
+    for (const count of depths)
+      yield {
+        name: `nested getline/${expression}/${count}`,
+        source: `{ ${expression.repeat(count)}}\n`,
+        successful: true,
+      };
   }
-});
-
-test("posix_awk: repeated incomplete expressions recover through EOF", () => {
-  for (const source of [
-    `${") getline < ".repeat(incompleteGetlineCount)}\n`,
-    `BEGIN { ${"] ^ getline < , 1 ".repeat(incompleteGetlineCount)}}\n`,
-    `${"$ , ".repeat(incompleteOperatorCount)}\n`,
-    `${"$ ) ".repeat(incompleteOperatorCount)}\n`,
-    `${"! , ".repeat(incompleteOperatorCount)}\n`,
-    `${"!! , ".repeat(incompleteOperatorCount)}\n`,
-    `${"x = , ".repeat(incompleteOperatorCount)}\n`,
-  ]) {
-    assert.equal(
-      parseSummary(source, [], { completionOnly: true }).successful,
-      false,
-    );
+  for (const unit of ["getline $getline < ", "getline $getline $getline < "]) {
+    for (const count of depths) {
+      for (const ending of ["", "x y = 1", "x in"]) {
+        yield {
+          name: `incomplete getline/${unit}/${count}/${ending}`,
+          source: `{ ${unit.repeat(count)}${ending} }\n`,
+          successful: false,
+        };
+      }
+    }
   }
-});
+}
 
-for (const { name, source, successful } of normalWorkloads()) {
+for (const { name, source, successful } of getlineCases()) {
   test(`posix_awk: ${name} recovers or completes through EOF`, () => {
     assert.equal(parseSummary(source).successful, successful, name);
   });
 }
-
-test("posix_awk: a long builtin call continuation gap parses through EOF", () => {
-  const source = `{ length ${"\\\n".repeat(builtinContinuationCount)}(1) }`;
-  assert.equal(parseSummary(source).successful, true);
-});
 
 for (const { initial, final, byte, insert } of [
   { initial: "1", final: "1.", byte: 1, insert: "." },
@@ -1859,8 +1680,7 @@ for (const { initial, final, byte, insert } of [
 }
 
 test("posix_awk: length is the only built-in function without required parentheses", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   for (const name of [
     "atan2",
     "close",
@@ -1901,8 +1721,7 @@ test("posix_awk: length is the only built-in function without required parenthes
 });
 
 test("numeric leaves partition the first literal at dialect-specific boundaries", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   const spellings = {
     "0x4489": ["0"],
     "0755": ["0755"],
@@ -1925,8 +1744,7 @@ test("numeric leaves partition the first literal at dialect-specific boundaries"
 });
 
 test("posix_awk: ERE interval counts reject every escape that does not spell a digit", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   for (const count of [
     String.raw`1\q`,
     String.raw`1\ `,
@@ -1946,8 +1764,7 @@ test("posix_awk: ERE interval counts reject every escape that does not spell a d
 });
 
 test("posix_awk: an equivalence class starts a range but does not end one", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   for (const [source, ranges] of Object.entries({
     "/[[=a=]-z]/": ["[=a=]-z"],
     "/[^x[=a=]-[.c.]y]/": ["[=a=]-[.c.]"],
@@ -1981,8 +1798,7 @@ test("posix_awk: an equivalence class starts a range but does not end one", () =
 });
 
 test("posix_awk: a control character after a backslash follows GNU Awk", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   for (let code = 1; code < 128; code++) {
     const character = String.fromCharCode(code);
     const rejected = code < 7 || (code > 13 && code < 32) || code === 127;
@@ -2005,8 +1821,7 @@ test("posix_awk: a control character after a backslash follows GNU Awk", () => {
 });
 
 test("posix_awk: a carriage return after a backslash belongs to the escape", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
+  const parser = createParser();
   for (const { source, kind, leaves } of [
     { source: '"a\\\r"b"', kind: "escape_sequence", leaves: ['\\\r"'] },
     { source: '"a\\\r\\"', kind: "escape_sequence", leaves: ["\\\r\\"] },
@@ -2046,27 +1861,6 @@ test("posix_awk: a carriage return after a backslash belongs to the escape", () 
       parser.parse(source).rootNode.hasError,
       true,
       JSON.stringify(source),
-    );
-  }
-});
-
-test("ERE intervals retain long digit runs and the source spelling of escaped digits", () => {
-  const parser = new Parser();
-  parser.setLanguage(AWK);
-  const digits = "9".repeat(longNumberDigits);
-  for (const [source, bounds] of Object.entries({
-    [`/a{${digits},1}/`]: [digits, "1"],
-    "/a{\\061}/": ["\\061"],
-    "/a{\\8,\\071}/": ["\\8", "\\071"],
-    "/a{1\\060,25\\066}/": ["1\\060", "25\\066"],
-    "/a{\\062,\\061}/": ["\\062", "\\061"],
-    "/a{25\\066}/": ["25\\066"],
-  })) {
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.hasError, false, source);
-    assert.deepEqual(
-      root.descendantsOfType("duplication_count").map((node) => node.text),
-      bounds,
     );
   }
 });

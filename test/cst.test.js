@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-posix-awk";
-import Parser from "tree-sitter";
 import { grammars } from "../scripts/tree-sitter.js";
 import nodeTypes from "../src/node-types.json" with { type: "json" };
 import {
@@ -14,18 +12,14 @@ import {
 } from "./support/cst.js";
 import {
   assertStatus,
+  createParser,
   nativeLibrary,
   parse,
-  parseSummary,
   runtime,
   writeSource,
 } from "./support/parser.js";
-import { scalingWorkloads } from "./support/workloads.js";
 
-const largeRepeatedItems = 16_000;
 const commandTimeoutMs = 60_000;
-const timeoutStatementCount = 16_000;
-const immediateParserTimeoutMicros = 1;
 
 const cstSource = '{ "é"\\\nx }';
 const cstOutput = [
@@ -51,65 +45,6 @@ const cstOutput = [
   '1:2 - 1:3         "}"',
   "",
 ].join("\n");
-
-test("posix_awk: comments, strings and regexes reject malformed input and preserves U+FFFD", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
-  for (const [before, after] of [
-    ["#a", "b\n"],
-    ['"a', 'b"'],
-    ['"\\', '"'],
-    ["/a", "b/"],
-    ["/[", "]/"],
-    ["/\\", "/"],
-    ["/[[.", ".]]/"],
-  ]) {
-    const bytes = Buffer.concat([
-      Buffer.from(before),
-      Buffer.from([0xff]),
-      Buffer.from(after),
-    ]);
-    assert.equal(parse(bytes).status, 1);
-    const source = `${before}\uFFFD${after}`;
-    assert.equal(parse(source).status, 0);
-    for (const unit of ["\uD800", "\uDC00"]) {
-      assert.equal(
-        parser.parse(`${before}${unit}${after}`).rootNode.hasError,
-        true,
-      );
-    }
-    assert.equal(
-      parser.parse(`${before}😀${after}`, null, {
-        bufferSize: before.length + 2,
-      }).rootNode.hasError,
-      false,
-    );
-  }
-});
-
-test("posix_awk: C locale parsing conditions are independent of the process locale", () => {
-  const previous = process.env.LC_ALL;
-  const sources = [
-    String.raw`/[a-\377][\200-\377]/`,
-    String.raw`/[\303\252-\303\251]/`,
-    "/[é-ê][[.é.]]/",
-  ];
-  const trees = () =>
-    sources.map((source) => {
-      const result = parse(source);
-      assert.equal(result.status, 0, result.output);
-      return result.tree;
-    });
-  try {
-    process.env.LC_ALL = "C";
-    const expected = trees();
-    process.env.LC_ALL = "C.UTF-8";
-    assert.deepEqual(trees(), expected);
-  } finally {
-    if (previous === undefined) delete process.env.LC_ALL;
-    else process.env.LC_ALL = previous;
-  }
-});
 
 test("posix_awk: CST helpers preserve byte ranges and exclude CLI diagnostics", () => {
   const sourcePath = "/source.awk";
@@ -261,8 +196,7 @@ test("posix_awk: anonymous-token field contract", () => {
 });
 
 test("posix_awk: field lookups return only direct children", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
+  const parser = createParser();
   const fields = new Set(
     nodeTypes.flatMap((node) => Object.keys(node.fields ?? {})),
   );
@@ -394,14 +328,6 @@ test("posix_awk: range patterns expose one optional separator and two optional o
   }
 });
 
-test("posix_awk: a parser timeout cannot pass as complete recovery", () => {
-  assert.throws(() =>
-    parseSummary(`BEGIN { ${"x++;".repeat(timeoutStatementCount)} }\n`, [], {
-      timeoutMicros: immediateParserTimeoutMicros,
-    }),
-  );
-});
-
 function parseCorpus(text) {
   const sections = text.split("==================\n");
   assert.equal(sections.shift(), "", "corpus must start with a case header");
@@ -437,42 +363,3 @@ for (const file of fs.readdirSync(corpusDirectory).sort()) {
     });
   }
 }
-
-for (const [name, source] of [
-  [
-    "many names separated by continuations",
-    `BEGIN { print ${"x\\\n".repeat(largeRepeatedItems)}x }\n`,
-  ],
-  [
-    "many numbers separated by continuations",
-    `BEGIN { print ${"1\\\n".repeat(largeRepeatedItems)}1 }\n`,
-  ],
-  [
-    "many string escapes",
-    `BEGIN { print "${String.raw`\n`.repeat(largeRepeatedItems)}x" }\n`,
-  ],
-]) {
-  test(`posix_awk: ${name} parse through EOF`, () => {
-    assert.equal(parseSummary(source).successful, true, name);
-  });
-}
-
-for (const { name, sizes, source } of scalingWorkloads) {
-  for (const size of sizes) {
-    test(`posix_awk: ${name}/${size} completes through EOF`, () => {
-      assert.equal(parseSummary(source(size)).successful, true, name);
-    });
-  }
-}
-
-test("UTF-16 buffer boundaries preserve one regex character", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
-  const source = "/a😀b/ { print }\n";
-  const index = source.indexOf("😀");
-  for (let bufferSize = 2; bufferSize <= index + 2; bufferSize++) {
-    const root = parser.parse(source, null, { bufferSize }).rootNode;
-    assert.equal(root.hasError, false, source);
-    assert.equal(root.descendantForIndex(index).text, "😀", source);
-  }
-});

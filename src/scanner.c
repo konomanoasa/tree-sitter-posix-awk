@@ -168,7 +168,7 @@ static bool character_in(int32_t character, const char *characters) {
   if (character <= 0 || character > 127) {
     return false;
   }
-  return strchr(characters, (char)character) != NULL;
+  return memchr(characters, character, strlen(characters)) != NULL;
 }
 
 static bool emit(TSLexer *lexer, enum Token token) {

@@ -307,7 +307,7 @@ wheels = [
 
 [[package]]
 name = "konomanoasa-tree-sitter-posix-awk"
-version = "0.28.0"
+version = "0.28.1"
 source = { editable = "." }
 
 [package.dev-dependencies]
